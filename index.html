@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>Menú Planner</title>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   :root {
     --bg: #f4f8f4;
@@ -452,9 +453,71 @@
     align-items: center;
     gap: 0.3rem;
   }
+
+  /* ── AUTH SCREEN ── */
+  #auth-screen {
+    position: fixed; inset: 0;
+    background: var(--bg);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 100;
+  }
+  #auth-screen.hidden { display: none; }
+  .auth-card {
+    background: var(--white);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 2.5rem 2rem;
+    width: 100%; max-width: 380px;
+    box-shadow: var(--shadow-md);
+    text-align: center;
+  }
+  .auth-card .logo-icon { margin: 0 auto 1rem; width: 52px; height: 52px; font-size: 1.6rem; border-radius: 14px; }
+  .auth-card h2 { color: var(--green-dark); font-size: 1.4rem; margin-bottom: 0.25rem; }
+  .auth-card p  { color: var(--muted); font-size: 0.85rem; margin-bottom: 1.5rem; }
+  .auth-card label { text-align: left; }
+  .auth-card input { width: 100%; margin-top: 4px; }
+  .auth-card button.primary { width: 100%; margin-top: 1.1rem; padding: 0.7rem; font-size: 0.95rem; }
+  .auth-tabs { display: flex; margin-bottom: 1.2rem; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); }
+  .auth-tabs button { flex: 1; padding: 0.5rem; border: none; background: var(--bg); color: var(--muted); font-family: 'Poppins', sans-serif; font-size: 0.85rem; cursor: pointer; font-weight: 500; }
+  .auth-tabs button.active { background: var(--green-dark); color: #fff; }
+  #auth-error { color: var(--danger); font-size: 0.82rem; margin-top: 0.75rem; min-height: 1em; }
+  #auth-loading { color: var(--green-dark); font-size: 0.82rem; margin-top: 0.5rem; }
+
+  /* ── USER BADGE ── */
+  .user-badge {
+    display: flex; align-items: center; gap: 0.5rem;
+    font-size: 0.8rem; color: var(--muted);
+  }
+  .user-badge strong { color: var(--green-dark); }
+  #sync-status { font-size: 0.72rem; color: var(--muted); }
+  #sync-status.saving { color: var(--green-mid); }
+  #sync-status.error  { color: var(--danger); }
 </style>
 </head>
 <body>
+
+<!-- AUTH SCREEN -->
+<div id="auth-screen">
+  <div class="auth-card">
+    <div class="logo-icon" style="background:var(--green-dark);display:flex;align-items:center;justify-content:center;">🌿</div>
+    <h2>Menú Planner</h2>
+    <p>Planificá mejor, comé mejor</p>
+    <div class="auth-tabs">
+      <button id="tab-login" class="active" onclick="authTab('login')">Ingresar</button>
+      <button id="tab-register" onclick="authTab('register')">Registrarme</button>
+    </div>
+    <label>Email
+      <input type="email" id="auth-email" placeholder="tu@email.com" autocomplete="email"/>
+    </label>
+    <label style="margin-top:0.75rem">Contraseña
+      <input type="password" id="auth-pass" placeholder="••••••••" autocomplete="current-password"/>
+    </label>
+    <button class="primary" id="auth-btn">Ingresar</button>
+    <div id="auth-error"></div>
+    <div id="auth-loading"></div>
+  </div>
+</div>
+
 <header>
   <div class="logo">
     <div class="logo-icon">🌿</div>
@@ -469,6 +532,11 @@
       <button type="button" class="ghost" id="btn-export">💾 Exportar</button>
       <button type="button" class="ghost" id="btn-import">📥 Importar</button>
       <input type="file" id="import-file" accept="application/json,.json" class="hidden" />
+      <span id="sync-status"></span>
+    </div>
+    <div class="user-badge" id="user-badge" style="display:none">
+      <span>👤 <strong id="user-email-label"></strong></span>
+      <button type="button" class="ghost" id="btn-logout" style="padding:0.3rem 0.6rem; font-size:0.78rem">Salir</button>
     </div>
     <nav>
       <button data-tab="products" class="active">🛒 Productos</button>
@@ -759,6 +827,12 @@
 </div>
 
 <script>
+/* ---------- Supabase config ---------- */
+// ⚠️  Reemplazá estos valores con los de tu proyecto Supabase
+const SUPA_URL  = "SUPABASE_URL_PLACEHOLDER";
+const SUPA_KEY  = "SUPABASE_ANON_KEY_PLACEHOLDER";
+const supa = supabase.createClient(SUPA_URL, SUPA_KEY);
+
 /* ---------- State ---------- */
 const LS_KEY_V1 = "menu-planner-v1";
 const LS_KEY_V2 = "menu-planner-v2";
@@ -766,7 +840,7 @@ const LS_LAST_EXPORT = "menu-planner-last-export";
 const TABS = ["products", "dishes", "planner", "orders", "shopping"];
 const ORDER_EST = ["pendiente", "preparando", "entregado", "pagado"];
 const fmtARS = n => new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 }).format(n);
-let state = load() || defaultState();
+let state = defaultState();
 let editingDishId = null;
 let editingProductId = null;
 let editingOrderId = null;
@@ -849,26 +923,140 @@ function normalizeState(s) {
   };
 }
 
-function load() {
-  let rawV2 = null;
-  try { rawV2 = localStorage.getItem(LS_KEY_V2); } catch { rawV2 = null; }
-  if (rawV2) {
-    try {
-      return normalizeState(JSON.parse(rawV2));
-    } catch { return null; }
-  }
-  let rawV1 = null;
-  try { rawV1 = localStorage.getItem(LS_KEY_V1); } catch { rawV1 = null; }
-  if (rawV1) {
-    try {
-      const migrated = normalizeState(JSON.parse(rawV1));
-      localStorage.setItem(LS_KEY_V2, JSON.stringify(migrated));
-      return migrated;
-    } catch { return null; }
-  }
-  return null;
+/* ---------- Cloud save / load (Supabase) ---------- */
+let _saveTimer = null;
+
+function setSyncStatus(msg, cls) {
+  const el = document.getElementById("sync-status");
+  if (!el) return;
+  el.textContent = msg;
+  el.className = cls || "";
 }
-function save() { localStorage.setItem(LS_KEY_V2, JSON.stringify(state)); }
+
+async function loadFromCloud() {
+  const { data: { user } } = await supa.auth.getUser();
+  if (!user) return null;
+  const { data, error } = await supa
+    .from("app_state")
+    .select("data")
+    .eq("user_id", user.id)
+    .single();
+  if (error || !data) return null;
+  return normalizeState(data.data);
+}
+
+function save() {
+  // Guardar local inmediatamente como fallback
+  try { localStorage.setItem(LS_KEY_V2, JSON.stringify(state)); } catch { /* */ }
+  // Debounce para cloud: espera 800ms sin cambios antes de subir
+  clearTimeout(_saveTimer);
+  setSyncStatus("guardando…", "saving");
+  _saveTimer = setTimeout(async () => {
+    const { data: { user } } = await supa.auth.getUser();
+    if (!user) { setSyncStatus("", ""); return; }
+    const { error } = await supa
+      .from("app_state")
+      .upsert({ user_id: user.id, data: state }, { onConflict: "user_id" });
+    if (error) {
+      setSyncStatus("⚠️ Error al guardar", "error");
+      console.error("Cloud save error:", error);
+    } else {
+      setSyncStatus("✓ guardado", "");
+      setTimeout(() => setSyncStatus("", ""), 2000);
+    }
+  }, 800);
+}
+
+/* ---------- Auth ---------- */
+function authTab(tab) {
+  document.getElementById("tab-login").classList.toggle("active", tab === "login");
+  document.getElementById("tab-register").classList.toggle("active", tab === "register");
+  document.getElementById("auth-btn").textContent = tab === "login" ? "Ingresar" : "Crear cuenta";
+  document.getElementById("auth-error").textContent = "";
+  document.getElementById("auth-loading").textContent = "";
+}
+
+async function handleAuth() {
+  const email = document.getElementById("auth-email").value.trim();
+  const pass  = document.getElementById("auth-pass").value;
+  const isLogin = document.getElementById("tab-login").classList.contains("active");
+  const errEl   = document.getElementById("auth-error");
+  const loadEl  = document.getElementById("auth-loading");
+  errEl.textContent = "";
+  if (!email || !pass) { errEl.textContent = "Completá email y contraseña."; return; }
+  loadEl.textContent = isLogin ? "Ingresando…" : "Creando cuenta…";
+  document.getElementById("auth-btn").disabled = true;
+  let error;
+  if (isLogin) {
+    ({ error } = await supa.auth.signInWithPassword({ email, password: pass }));
+  } else {
+    ({ error } = await supa.auth.signUp({ email, password: pass }));
+  }
+  document.getElementById("auth-btn").disabled = false;
+  loadEl.textContent = "";
+  if (error) { errEl.textContent = error.message; return; }
+  if (!isLogin) {
+    loadEl.textContent = "✅ Cuenta creada. Revisá tu email para confirmar (si aplica) y luego ingresá.";
+  }
+}
+
+document.getElementById("auth-btn").addEventListener("click", handleAuth);
+["auth-email","auth-pass"].forEach(id => {
+  document.getElementById(id).addEventListener("keydown", e => { if (e.key === "Enter") handleAuth(); });
+});
+
+async function onLogin(user) {
+  document.getElementById("auth-screen").classList.add("hidden");
+  const badge = document.getElementById("user-badge");
+  const lbl   = document.getElementById("user-email-label");
+  if (badge) badge.style.display = "flex";
+  if (lbl)   lbl.textContent = user.email;
+
+  // Cargar datos de la nube
+  setSyncStatus("cargando datos…", "saving");
+  const cloudState = await loadFromCloud();
+  if (cloudState) {
+    state = cloudState;
+  } else {
+    // Migrar desde localStorage si hay datos
+    let local = null;
+    try {
+      const raw = localStorage.getItem(LS_KEY_V2) || localStorage.getItem(LS_KEY_V1);
+      if (raw) local = normalizeState(JSON.parse(raw));
+    } catch { /* */ }
+    if (local) {
+      state = local;
+      setSyncStatus("migrando datos locales…", "saving");
+      save(); // subir a la nube
+    }
+  }
+  setSyncStatus("", "");
+  renderProducts();
+  resetDishForm();
+  renderDishes();
+  if (typeof renderOrderClients === "function") renderOrderClients();
+  if (typeof orderLive === "function") orderLive();
+  updateLastExportHint();
+}
+
+document.getElementById("btn-logout").addEventListener("click", async () => {
+  await supa.auth.signOut();
+  location.reload();
+});
+
+// Escuchar cambios de sesión
+supa.auth.onAuthStateChange((event, session) => {
+  if (event === "SIGNED_IN" && session?.user) onLogin(session.user);
+});
+
+// Verificar sesión al cargar
+(async () => {
+  const { data: { session } } = await supa.auth.getSession();
+  if (session?.user) {
+    onLogin(session.user);
+  }
+  // Si no hay sesión, la pantalla de login ya está visible
+})();
 function uid() { return Math.random().toString(36).slice(2, 10); }
 
 function toast(msg) {
@@ -2297,12 +2485,6 @@ const _today = new Date().toISOString().slice(0, 10);
 const sH = document.getElementById("shop-hasta");
 if (sH) sH.value = _today;
 resetOrderForm();
-renderProducts();
-resetDishForm();
-renderDishes();
-renderOrderClients();
-orderLive();
-updateLastExportHint();
 </script>
 </body>
 </html>

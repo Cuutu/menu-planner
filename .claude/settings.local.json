@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "WebSearch",
+      "WebFetch(domain:www.unlu.edu.ar)",
+      "WebFetch(domain:iah.msal.gov.ar)",
+      "WebFetch(domain:www.scielo.org.ar)",
+      "Bash(git --version)"
+    ]
+  }
+}
