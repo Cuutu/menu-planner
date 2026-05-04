@@ -1,0 +1,2308 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Menú Planner</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #f4f8f4;
+    --white: #ffffff;
+    --panel: #ffffff;
+    --panel-2: #f0f7f0;
+    --border: #d8ecd8;
+    --text: #1c2b1c;
+    --muted: #607D8B;
+    --green-dark: #2E7D32;
+    --green-mid: #81C784;
+    --green-light: #E8F5E9;
+    --yellow: #FFD166;
+    --danger: #e53935;
+    --shadow-sm: 0 1px 4px rgba(46,125,50,0.07);
+    --shadow-md: 0 4px 16px rgba(46,125,50,0.10);
+    --radius: 14px;
+    --radius-sm: 8px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Poppins', system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  /* ── HEADER ── */
+  header {
+    background: var(--white);
+    padding: 0.85rem 2rem;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    box-shadow: var(--shadow-sm);
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  .header-right { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; justify-content: flex-end; }
+  .header-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; }
+  .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  tr.stock-bajo td:first-child { border-left: 3px solid #ff9800; }
+  tr.p-row-edit td { vertical-align: top; }
+  .chips { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; }
+  .chip-f { cursor: pointer; font-size: 0.78rem; padding: 0.25rem 0.65rem; border-radius: 999px; border: 1.5px solid var(--border); background: var(--bg); color: var(--muted); font-family: Poppins, sans-serif; }
+  .chip-f.on { background: var(--green-dark); color: #fff; border-color: var(--green-dark); }
+  #toast {
+    position: fixed; bottom: 1.25rem; right: 1.25rem; z-index: 100;
+    padding: 0.65rem 1.1rem; border-radius: var(--radius-sm);
+    background: var(--green-dark); color: #fff; font-size: 0.88rem;
+    box-shadow: var(--shadow-md); max-width: 90vw;
+  }
+  .dish-cost-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 0.6rem; margin-top: 0.75rem; }
+  @media (min-width: 500px) {
+    .dish-cost-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (min-width: 720px) {
+    .dish-cost-grid { grid-template-columns: repeat(3, 1fr); }
+  }
+  .order-card { margin-bottom: 0.85rem; }
+  .inline-n { width: 100px !important; min-width: 70px; }
+  .last-ex-warn { color: #e65100; }
+  .last-ex-bad { color: var(--danger); }
+  .last-ex-warn-strong { font-weight: 700; }
+
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.38);
+    z-index: 60;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal-overlay .card { margin: 0; max-width: 420px; width: 100%; }
+
+  .p-row-edit .row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 0.5rem;
+    align-items: flex-end;
+  }
+  .hist-panel {
+    margin-top: 0.65rem;
+    padding: 0.65rem;
+    background: var(--panel-2);
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    font-size: 0.82rem;
+    max-height: 160px;
+    overflow-y: auto;
+  }
+
+  @media (max-width: 600px) {
+    header {
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .header-tools {
+      order: -1;
+      justify-content: space-between;
+      width: 100%;
+    }
+    .header-right {
+      flex-direction: column;
+      align-items: stretch;
+      width: 100%;
+    }
+    nav {
+      width: 100%;
+      justify-content: flex-start;
+    }
+  }
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    text-decoration: none;
+  }
+  .logo-icon {
+    width: 38px; height: 38px;
+    background: var(--green-dark);
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.2rem;
+  }
+  .logo-text { line-height: 1.1; }
+  .logo-text span:first-child {
+    display: block;
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--green-dark);
+  }
+  .logo-text span:last-child {
+    display: block;
+    font-size: 0.7rem;
+    color: var(--muted);
+    font-weight: 400;
+  }
+
+  /* ── NAV ── */
+  nav {
+    display: flex;
+    background: var(--green-light);
+    border-radius: 10px;
+    padding: 4px;
+    gap: 2px;
+    overflow-x: auto;
+    max-width: 100%;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  nav::-webkit-scrollbar { display: none; }
+  nav button {
+    background: transparent;
+    color: var(--muted);
+    border: none;
+    padding: 0.45rem 1.1rem;
+    border-radius: 8px;
+    cursor: pointer;
+    font-family: 'Poppins', sans-serif;
+    font-size: 0.85rem;
+    font-weight: 500;
+    transition: all 0.2s ease;
+    white-space: nowrap;
+  }
+  nav button:hover { background: rgba(46,125,50,0.1); color: var(--green-dark); }
+  nav button.active {
+    background: var(--green-dark);
+    color: #fff;
+    box-shadow: 0 2px 8px rgba(46,125,50,0.25);
+  }
+
+  /* ── MAIN ── */
+  main { padding: 2rem; max-width: 1100px; margin: 0 auto; }
+
+  /* ── PAGE TITLES ── */
+  .page-header {
+    margin-bottom: 1.5rem;
+  }
+  .page-header h2 {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--green-dark);
+    margin-bottom: 0.2rem;
+  }
+  .page-header p {
+    font-size: 0.85rem;
+    color: var(--muted);
+    font-weight: 400;
+  }
+
+  /* ── CARDS ── */
+  .card {
+    background: var(--white);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.4rem 1.6rem;
+    margin-bottom: 1.25rem;
+    box-shadow: var(--shadow-sm);
+    transition: box-shadow 0.2s;
+  }
+  .card:hover { box-shadow: var(--shadow-md); }
+  .card-title {
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 1rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .card-title .icon {
+    width: 30px; height: 30px;
+    background: var(--green-light);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.95rem;
+  }
+
+  /* ── FORM ELEMENTS ── */
+  .row { display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: flex-end; }
+  label {
+    display: flex;
+    flex-direction: column;
+    font-size: 0.75rem;
+    color: var(--muted);
+    font-weight: 500;
+    gap: 5px;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+  }
+  input, select {
+    background: var(--bg);
+    color: var(--text);
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 0.5rem 0.75rem;
+    font-size: 0.9rem;
+    font-family: 'Poppins', sans-serif;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    outline: none;
+  }
+  input:focus, select:focus {
+    border-color: var(--green-mid);
+    box-shadow: 0 0 0 3px rgba(129,199,132,0.2);
+  }
+  input[type="number"] { width: 95px; }
+  input[type="text"] { min-width: 170px; }
+
+  /* ── BUTTONS ── */
+  button.primary {
+    background: var(--green-dark);
+    color: #fff;
+    border: none;
+    padding: 0.55rem 1.25rem;
+    border-radius: var(--radius-sm);
+    font-weight: 600;
+    font-family: 'Poppins', sans-serif;
+    font-size: 0.88rem;
+    cursor: pointer;
+    transition: background 0.2s, transform 0.1s, box-shadow 0.2s;
+    box-shadow: 0 2px 8px rgba(46,125,50,0.2);
+  }
+  button.primary:hover {
+    background: #1b5e20;
+    box-shadow: 0 4px 14px rgba(46,125,50,0.3);
+    transform: translateY(-1px);
+  }
+  button.primary:active { transform: translateY(0); }
+
+  button.ghost {
+    background: transparent;
+    color: var(--muted);
+    border: 1.5px solid var(--border);
+    padding: 0.5rem 0.9rem;
+    border-radius: var(--radius-sm);
+    font-family: 'Poppins', sans-serif;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  button.ghost:hover {
+    background: var(--green-light);
+    color: var(--green-dark);
+    border-color: var(--green-mid);
+  }
+  button.danger {
+    color: var(--danger);
+    border-color: #ffcdd2;
+    background: transparent;
+  }
+  button.danger:hover {
+    background: #ffebee;
+    border-color: var(--danger);
+  }
+
+  /* ── TABLE ── */
+  table { width: 100%; border-collapse: collapse; margin-top: 0.5rem; }
+  th {
+    text-align: left;
+    padding: 0.6rem 0.8rem;
+    font-size: 0.75rem;
+    color: var(--muted);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    border-bottom: 2px solid var(--border);
+  }
+  td {
+    text-align: left;
+    padding: 0.7rem 0.8rem;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.88rem;
+    color: var(--text);
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--green-light); }
+
+  /* ── PILLS / TAGS ── */
+  .muted { color: var(--muted); font-size: 0.82rem; }
+  .pill {
+    background: var(--green-light);
+    color: var(--green-dark);
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 600;
+  }
+  .pill-yellow {
+    background: #fff9e6;
+    color: #b07800;
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 600;
+  }
+
+  /* ── HIDDEN / GRID ── */
+  .hidden { display: none; }
+  .grid { display: grid; gap: 1.1rem; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); }
+
+  /* ── MACRO GRID ── */
+  .macro-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.6rem; margin-top: 0.75rem; }
+  .macro {
+    background: var(--green-light);
+    border: 1px solid var(--border);
+    padding: 0.7rem 0.5rem;
+    border-radius: var(--radius-sm);
+    text-align: center;
+  }
+  .macro .v { font-size: 1.1rem; font-weight: 700; color: var(--green-dark); }
+  .macro .l { font-size: 0.65rem; color: var(--muted); text-transform: uppercase; font-weight: 600; letter-spacing: 0.05em; margin-top: 2px; }
+
+  /* ── BIG NUMBER (planner) ── */
+  .big-number {
+    font-size: 2.5rem;
+    font-weight: 700;
+    color: var(--green-dark);
+    line-height: 1;
+  }
+  .big-number-label {
+    font-size: 0.88rem;
+    color: var(--muted);
+    margin-top: 0.2rem;
+  }
+
+  /* ── INGREDIENT ROW ── */
+  .ingredient-row {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr auto;
+    gap: 0.5rem;
+    align-items: center;
+    margin-bottom: 0.5rem;
+  }
+
+  /* ── SEARCH RESULTS ── */
+  .food-result-item {
+    display: grid;
+    grid-template-columns: 2fr repeat(4, 72px) auto;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.6rem 0.8rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    margin-bottom: 0.4rem;
+    background: var(--bg);
+    transition: background 0.15s;
+  }
+  .food-result-item:hover { background: var(--green-light); }
+  .food-result-name { font-size: 0.88rem; font-weight: 500; }
+
+  /* ── DISH CARD ── */
+  .dish-card {
+    background: var(--white);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.2rem;
+    box-shadow: var(--shadow-sm);
+    transition: box-shadow 0.2s, transform 0.2s;
+  }
+  .dish-card:hover { box-shadow: var(--shadow-md); transform: translateY(-2px); }
+  .dish-card h4 {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 0.5rem;
+  }
+  .dish-card ul {
+    font-size: 0.8rem;
+    color: var(--muted);
+    padding-left: 1rem;
+    margin-bottom: 0.75rem;
+  }
+
+  /* ── PLANNER RESULT ── */
+  .planner-hero {
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+    padding: 1.2rem 1.5rem;
+    background: var(--green-light);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    margin-bottom: 1.25rem;
+  }
+  .planner-limiting {
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+  .planner-limiting strong { color: var(--green-dark); }
+
+  /* ── SECTION DIVIDER ── */
+  .section-hint {
+    font-size: 0.8rem;
+    color: var(--muted);
+    margin-top: 0.5rem;
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">
+    <div class="logo-icon">🌿</div>
+    <div class="logo-text">
+      <span>Menú Planner</span>
+      <span>Planificá mejor, comé mejor</span>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="header-tools">
+      <span id="last-export-hint" class="muted" style="font-size:0.72rem; max-width:200px"></span>
+      <button type="button" class="ghost" id="btn-export">💾 Exportar</button>
+      <button type="button" class="ghost" id="btn-import">📥 Importar</button>
+      <input type="file" id="import-file" accept="application/json,.json" class="hidden" />
+    </div>
+    <nav>
+      <button data-tab="products" class="active">🛒 Productos</button>
+      <button data-tab="dishes">🍽️ Platos</button>
+      <button data-tab="planner">📊 ¿Cuánto rinde?</button>
+      <button data-tab="orders">📋 Pedidos</button>
+      <button data-tab="shopping">🧾 Compras</button>
+    </nav>
+  </div>
+</header>
+<div id="toast" class="hidden" role="status"></div>
+
+<main>
+  <!-- PRODUCTS -->
+  <section id="tab-products">
+    <div class="page-header">
+      <h2>Mis Productos</h2>
+      <p>Agregá tus ingredientes con stock y valores nutricionales</p>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="icon">🔍</span> Buscar alimento</div>
+      <div class="row">
+        <label style="flex:1">Escribí un ingrediente
+          <input type="text" id="off-query" placeholder="Ej: pollo, arroz, lentejas, palta..." autocomplete="off" />
+        </label>
+      </div>
+      <div id="off-results" style="margin-top:0.9rem"></div>
+      <p class="section-hint">📋 Base de ~70 alimentos típicos argentinos (macros por 100g). Elegí uno y se autocompleta.</p>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="icon">➕</span> Agregar producto manualmente</div>
+      <div class="row">
+        <label>Nombre<input type="text" id="p-name" placeholder="Ej: Pollo" /></label>
+        <label>Stock<input type="number" id="p-stock" step="0.01" placeholder="0" /></label>
+        <label>Unidad receta
+          <select id="p-unit">
+            <option value="g">g</option>
+            <option value="ml">ml</option>
+            <option value="u">unidad</option>
+          </select>
+        </label>
+        <label>Precio total pagado ($)<input type="number" id="p-precio-total-pago" step="0.01" min="0" placeholder="Ej: 3500" /></label>
+        <label>Cantidad comprada <span class="muted" style="text-transform:none; font-size:0.7rem">(en unid. compra)</span><input type="number" id="p-precio-compra" step="0.01" min="0" placeholder="Ej: 500" /></label>
+        <label>Unidad compra
+          <select id="p-uc">
+            <option value="g">g</option>
+            <option value="kg">kg</option>
+            <option value="ml">ml</option>
+            <option value="l">l</option>
+            <option value="u">unidad</option>
+          </select>
+        </label>
+        <div id="p-precio-hint" style="align-self:flex-end; font-size:0.78rem; color:var(--green-dark); background:var(--green-light); padding:0.4rem 0.6rem; border-radius:6px; white-space:nowrap"></div>
+        <label>Stock mín.<input type="number" id="p-stock-min" step="0.01" min="0" placeholder="0" /></label>
+        <label>Categoría<input type="text" id="p-cat" placeholder="ej: carnes" /></label>
+      </div>
+      <div class="row" style="margin-top:0.5rem">
+        <label>Cal / 100g<input type="number" id="p-cal" step="0.1" placeholder="0" /></label>
+        <label>Proteína<input type="number" id="p-prot" step="0.1" placeholder="0" /></label>
+        <label>Grasa<input type="number" id="p-fat" step="0.1" placeholder="0" /></label>
+        <label>Carbs<input type="number" id="p-carb" step="0.1" placeholder="0" /></label>
+        <label>Cargar stock comprado <span class="muted" style="text-transform:none; font-size:0.7rem">(en unid. compra)</span><input type="number" id="p-stock-bonus" step="0.01" min="0" placeholder="0" title="Suma al stock al agregar" /></label>
+        <button class="primary" id="p-add">+ Agregar</button>
+      </div>
+      <p class="section-hint">💡 Los valores nutricionales son por cada 100g/ml o por 1 unidad. Completá precio y unidad de compra si comprás al peso/volumen (ej. kg de pollo).</p>
+    </div>
+
+    <div class="card" id="p-stock-card">
+      <div class="card-title"><span class="icon">📦</span> Tus productos</div>
+      <div class="row" style="align-items:center; margin-bottom:0.75rem">
+        <label style="flex:1; min-width:140px">Buscar<input type="text" id="p-filter-q" placeholder="Nombre…" /></label>
+        <label class="chips" style="flex-direction:row; text-transform:none"><input type="checkbox" id="p-filter-bajo" style="width:auto" /> <span style="font-size:0.8rem; color:var(--text)">Solo stock bajo</span></label>
+        <label>Ordenar por
+          <select id="p-filter-sort" style="min-width:160px">
+            <option value="name">Nombre A-Z</option>
+            <option value="stock-asc">Stock ↑</option>
+            <option value="stock-desc">Stock ↓</option>
+            <option value="precio-ur">$ / un. receta</option>
+            <option value="cal">Calorías (100g)</option>
+          </select>
+        </label>
+      </div>
+      <p id="p-low-alert" class="section-hint" style="background:#fff8e1; border:1px solid #ffcc80; border-radius:8px; padding:0.5rem 0.75rem; margin-bottom:0.75rem; display:none"></p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Nombre</th><th>Stock</th><th>$/un. receta</th><th>Cal</th><th>Prot</th><th>Grasa</th><th>Carbs</th><th></th>
+            </tr>
+          </thead>
+          <tbody id="p-list"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- DISHES -->
+  <section id="tab-dishes" class="hidden">
+    <div class="page-header">
+      <h2>Mis Platos</h2>
+      <p>Creá recetas con sus ingredientes y porciones</p>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="icon">✏️</span> Crear / editar plato</div>
+      <div class="row">
+        <label>Nombre del plato<input type="text" id="d-name" placeholder="Ej: Pollo con arroz" /></label>
+        <label>Porciones que rinde<input type="number" id="d-servings" value="1" min="1" step="1" /></label>
+      </div>
+      <div style="margin: 1rem 0 0.5rem; font-size:0.8rem; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:0.04em;">
+        Ingredientes (cantidades totales de la receta)
+      </div>
+      <div id="d-ingredients"></div>
+      <button class="ghost" id="d-add-ing" style="margin-top:0.4rem">＋ Agregar ingrediente</button>
+      <div style="margin-top:1.2rem; display:flex; gap:0.6rem;">
+        <button class="primary" id="d-save">💾 Guardar plato</button>
+        <button class="ghost" id="d-reset">Limpiar</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="icon">🍴</span> Tus platos</div>
+      <div id="d-list" class="grid"></div>
+    </div>
+  </section>
+
+  <!-- PLANNER -->
+  <section id="tab-planner" class="hidden">
+    <div class="page-header">
+      <h2>¿Cuánto rinde?</h2>
+      <p>Calculá cuántas porciones podés hacer con tu stock actual</p>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="icon">📊</span> Elegí un plato</div>
+      <label>Plato
+        <select id="plan-dish" style="max-width:320px; margin-top:4px"></select>
+      </label>
+      <div id="plan-result" style="margin-top:1.25rem"></div>
+    </div>
+  </section>
+
+  <!-- PEDIDOS -->
+  <section id="tab-orders" class="hidden">
+    <div class="page-header">
+      <h2>Pedidos</h2>
+      <p>Gestión de clientes y pedidos con totales</p>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="icon">👤</span> Clientes</div>
+      <div class="row">
+        <label>Nombre<input type="text" id="c-nombre" placeholder="Nombre" /></label>
+        <label>Teléfono<input type="text" id="c-tel" placeholder="Opcional" /></label>
+        <label>Dirección<input type="text" id="c-dir" placeholder="Opcional" /></label>
+        <label>Notas<input type="text" id="c-notas" placeholder="Opcional" /></label>
+        <button type="button" class="primary" id="c-add">+ Cliente</button>
+      </div>
+      <div class="table-wrap" style="margin-top:0.75rem">
+        <table>
+          <thead><tr><th>Nombre</th><th>Tel.</th><th>Dirección</th><th></th></tr></thead>
+          <tbody id="c-list"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card" id="o-form-card">
+      <div class="card-title" id="o-form-title"><span class="icon">📝</span> <span id="o-form-title-text">Nuevo pedido</span></div>
+      <div class="row">
+        <label>Cliente
+          <select id="o-cliente" style="min-width:200px"><option value="">-- elegí --</option></select>
+        </label>
+        <button type="button" class="ghost" id="o-new-cli">+ nuevo</button>
+      </div>
+      <div id="o-inline-cli" class="hidden row" style="margin-top:0.5rem">
+        <label>Nuevo nombre<input type="text" id="o-new-nombre" /></label>
+        <label>Tel.<input type="text" id="o-new-tel" /></label>
+        <label>Dirección<input type="text" id="o-new-dir" placeholder="Opcional" /></label>
+        <label>Notas<input type="text" id="o-new-notas" placeholder="Opcional" /></label>
+        <button type="button" class="primary" id="o-save-cli">Guardar cliente</button>
+        <button type="button" class="ghost" id="o-cancel-cli">Cancelar</button>
+      </div>
+      <div class="row" style="margin-top:0.75rem">
+        <label>Fecha entrega<input type="date" id="o-fecha" /></label>
+        <label>Forma de pago
+          <select id="o-pago">
+            <option value="efectivo">Efectivo</option>
+            <option value="transferencia">Transferencia</option>
+            <option value="MP">Mercado Pago</option>
+            <option value="otro">Otro</option>
+          </select>
+        </label>
+        <label>Notas<input type="text" id="o-notas" placeholder="Opcional" style="min-width:200px" /></label>
+      </div>
+      <p style="margin:0.75rem 0 0.35rem; font-size:0.8rem; font-weight:600; color:var(--muted); text-transform:uppercase">Líneas</p>
+      <div id="o-lines"></div>
+      <button type="button" class="ghost" id="o-add-line">＋ Línea</button>
+      <div class="row" style="margin-top:0.85rem; align-items:center">
+        <strong id="o-total-live" style="font-size:1.1rem; color:var(--green-dark)">Total: $0</strong>
+        <span id="o-warn-precio" class="muted" style="font-size:0.85rem"></span>
+      </div>
+      <div style="margin-top:0.75rem; display:flex; flex-wrap:wrap; gap:0.5rem; align-items:center">
+        <button type="button" class="primary" id="o-save">Guardar pedido</button>
+        <button type="button" class="ghost hidden" id="o-cancel-edit">Cancelar edición</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="icon">📋</span> Lista de pedidos</div>
+      <div class="row" style="margin-bottom:0.75rem; align-items:center">
+        <span class="muted" style="font-size:0.72rem; text-transform:uppercase">Estado</span>
+        <div class="chips" id="o-filt-estado">
+          <button type="button" class="chip-f on" data-est="pendiente">Pendiente</button>
+          <button type="button" class="chip-f on" data-est="preparando">Preparando</button>
+          <button type="button" class="chip-f on" data-est="entregado">Entregado</button>
+          <button type="button" class="chip-f on" data-est="pagado">Pagado</button>
+        </div>
+        <label>Entrega
+          <select id="o-filt-fecha">
+            <option value="hoy">Hoy</option>
+            <option value="prox7">Próx. 7 días</option>
+            <option value="semana-cal">Esta semana (lun-dom)</option>
+            <option value="mes">Este mes</option>
+            <option value="todos">Todos</option>
+          </select>
+        </label>
+      </div>
+      <div id="o-list"></div>
+    </div>
+  </section>
+
+  <!-- COMPRAS -->
+  <section id="tab-shopping" class="hidden">
+    <div class="page-header">
+      <h2>Lista de compras</h2>
+      <p>Calculá qué necesitás comprar para producir tus viandas</p>
+    </div>
+
+    <!-- NUEVO: Compras por viandas -->
+    <div class="card">
+      <div class="card-title"><span class="icon">🛒</span> Comprar para N viandas</div>
+      <div class="row" style="align-items:flex-end; gap:1rem; flex-wrap:wrap">
+        <label>Cantidad de viandas
+          <input type="number" id="viandas-n" value="10" min="1" step="1" style="width:110px" />
+        </label>
+        <label>¿Cómo se cuenta?
+          <select id="viandas-modo" style="min-width:200px">
+            <option value="por-plato">Por plato (N de cada uno)</option>
+            <option value="total">Total repartido entre todos los platos</option>
+          </select>
+        </label>
+        <button type="button" class="primary" id="viandas-calc">Calcular compras</button>
+      </div>
+      <p class="section-hint" style="margin-top:0.6rem" id="viandas-hint-texto">📋 Va a calcular <strong id="viandas-n-label">10</strong> porciones de <strong>cada plato</strong>, descontando el stock que ya tenés.</p>
+      <div id="viandas-out" style="margin-top:1.2rem"></div>
+    </div>
+
+    <!-- Compras por pedidos -->
+    <div class="card">
+      <div class="card-title"><span class="icon">📅</span> Compras por pedidos pendientes</div>
+      <div class="row" style="align-items:center">
+        <label>Pedidos a cubrir hasta el…<input type="date" id="shop-hasta" /></label>
+        <button type="button" class="primary" id="shop-calc">Calcular</button>
+        <button type="button" class="ghost" id="shop-copy">Copiar como texto</button>
+      </div>
+      <p class="section-hint" id="shop-hint">Incluye pedidos en pendiente o preparando con entrega hasta esa fecha.</p>
+      <div id="shop-out" style="margin-top:1rem"></div>
+    </div>
+  </section>
+</main>
+
+<div id="modal-compra" class="modal-overlay" aria-hidden="true">
+  <div class="card">
+    <div class="card-title"><span class="icon">🛒</span> Registrar compra</div>
+    <p id="modal-compra-nombre" class="muted" style="margin-bottom:0.75rem; font-weight:600"></p>
+    <div class="row">
+      <label>Cantidad (unidad compra)<input type="number" id="mc-cant" step="0.01" min="0.01" /></label>
+      <label>Precio total pagado ($)<input type="number" id="mc-total" step="1" min="0" /></label>
+      <label>Fecha<input type="date" id="mc-fecha" /></label>
+    </div>
+    <div style="margin-top:1rem; display:flex; gap:0.5rem; flex-wrap:wrap">
+      <button type="button" class="primary" id="mc-ok">Confirmar</button>
+      <button type="button" class="ghost" id="mc-cancel">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ---------- State ---------- */
+const LS_KEY_V1 = "menu-planner-v1";
+const LS_KEY_V2 = "menu-planner-v2";
+const LS_LAST_EXPORT = "menu-planner-last-export";
+const TABS = ["products", "dishes", "planner", "orders", "shopping"];
+const ORDER_EST = ["pendiente", "preparando", "entregado", "pagado"];
+const fmtARS = n => new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 }).format(n);
+let state = load() || defaultState();
+let editingDishId = null;
+let editingProductId = null;
+let editingOrderId = null;
+let modalCompraPid = null;
+const comprasComprado = new Set();
+let shopListData = null;
+
+/** Precio en $ por unidad de receta (g, ml o u). */
+function precioPorUnidadReceta(p) {
+  if (!p) return 0;
+  const pr = parseFloat(p.precioCompra) || 0;
+  const ur = p.unidadReceta;
+  const uc = p.unidadCompra || ur;
+  if (ur === "u" || uc === "u") return pr;
+  if (uc === "kg" && ur === "g") return pr / 1000;
+  if (uc === "l" && ur === "ml") return pr / 1000;
+  return pr;
+}
+
+function migrateProduct(p) {
+  const legacyUnit = p.unidadReceta || p.unit || "g";
+  const hist = Array.isArray(p.historialCompras) ? p.historialCompras.filter(h => h && h.fecha) : [];
+  return {
+    id: p.id,
+    name: p.name,
+    unidadReceta: legacyUnit,
+    stock: p.stock,
+    cal: p.cal, prot: p.prot, fat: p.fat, carb: p.carb,
+    precioCompra: p.precioCompra != null ? p.precioCompra : 0,
+    unidadCompra: p.unidadCompra != null ? p.unidadCompra : legacyUnit,
+    stockMinimo: p.stockMinimo != null ? p.stockMinimo : 0,
+    categoria: p.categoria != null ? p.categoria : "",
+    historialCompras: hist
+  };
+}
+
+function migrateDish(d) {
+  return {
+    id: d.id,
+    name: d.name,
+    servings: d.servings,
+    ingredients: Array.isArray(d.ingredients) ? d.ingredients : [],
+    costoExtra: d.costoExtra != null ? d.costoExtra : 0,
+    precioVenta: d.precioVenta != null ? d.precioVenta : 0
+  };
+}
+
+function defaultState() { return { products: [], dishes: [], clients: [], orders: [] }; }
+
+function migrateClient(c) {
+  return {
+    id: c.id,
+    nombre: c.nombre != null ? c.nombre : "",
+    telefono: c.telefono != null ? c.telefono : "",
+    direccion: c.direccion != null ? c.direccion : "",
+    notas: c.notas != null ? c.notas : ""
+  };
+}
+function migrateOrder(o) {
+  return {
+    id: o.id,
+    clienteId: o.clienteId,
+    fechaPedido: o.fechaPedido || new Date().toISOString().slice(0, 10),
+    fechaEntrega: o.fechaEntrega || o.fechaPedido || new Date().toISOString().slice(0, 10),
+    items: Array.isArray(o.items) ? o.items.map(it => ({ dishId: it.dishId, porciones: parseFloat(it.porciones) || 0 })) : [],
+    estado: ORDER_EST.includes(o.estado) ? o.estado : "pendiente",
+    formaPago: o.formaPago || "efectivo",
+    notas: o.notas != null ? o.notas : "",
+    total: o.total != null ? o.total : 0
+  };
+}
+
+function normalizeState(s) {
+  if (!s || typeof s !== "object") return defaultState();
+  return {
+    products: (s.products || []).map(migrateProduct),
+    dishes: (s.dishes || []).map(migrateDish),
+    clients: (s.clients || []).map(migrateClient),
+    orders: (s.orders || []).map(migrateOrder)
+  };
+}
+
+function load() {
+  let rawV2 = null;
+  try { rawV2 = localStorage.getItem(LS_KEY_V2); } catch { rawV2 = null; }
+  if (rawV2) {
+    try {
+      return normalizeState(JSON.parse(rawV2));
+    } catch { return null; }
+  }
+  let rawV1 = null;
+  try { rawV1 = localStorage.getItem(LS_KEY_V1); } catch { rawV1 = null; }
+  if (rawV1) {
+    try {
+      const migrated = normalizeState(JSON.parse(rawV1));
+      localStorage.setItem(LS_KEY_V2, JSON.stringify(migrated));
+      return migrated;
+    } catch { return null; }
+  }
+  return null;
+}
+function save() { localStorage.setItem(LS_KEY_V2, JSON.stringify(state)); }
+function uid() { return Math.random().toString(36).slice(2, 10); }
+
+function toast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.remove("hidden");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => { el.classList.add("hidden"); }, 2000);
+}
+
+function updateLastExportHint() {
+  const h = document.getElementById("last-export-hint");
+  if (!h) return;
+  let iso = null;
+  try { iso = localStorage.getItem(LS_LAST_EXPORT); } catch { iso = null; }
+  if (!iso) { h.textContent = "Sin copia aún"; h.className = "muted last-ex-bad"; return; }
+  const d0 = new Date(iso);
+  const days = Math.floor((Date.now() - d0) / 864e5);
+  const txt = "Última copia: hace " + (days === 0 ? "menos de 1 día" : days + " días");
+  if (days > 7) {
+    h.innerHTML = "⚠️ <strong>" + txt + "</strong>";
+    h.className = "muted last-ex-warn last-ex-warn-strong";
+    if (days > 30) h.classList.add("last-ex-bad");
+  } else {
+    h.textContent = txt;
+    h.className = "muted";
+  }
+}
+
+function compraCantidadAStockReceta(p, q) {
+  if (q == null || q <= 0) return 0;
+  const uc = p.unidadCompra || "g";
+  const ur = p.unidadReceta;
+  if (ur === "u" && uc === "u") return q;
+  if (uc === "kg" && ur === "g") return q * 1000;
+  if (uc === "l" && ur === "ml") return q * 1000;
+  if (uc === ur) return q;
+  return q;
+}
+
+function formatearAComprar(faltaReceta, p) {
+  if (faltaReceta <= 0) return "—";
+  const ur = p.unidadReceta;
+  const uc = p.unidadCompra || ur;
+  let v;
+  if (uc === "kg" && ur === "g") { v = faltaReceta / 1000; return v.toLocaleString("es-AR", { maximumFractionDigits: 3 }) + " kg"; }
+  if (uc === "l" && ur === "ml") { v = faltaReceta / 1000; return v.toLocaleString("es-AR", { maximumFractionDigits: 3 }) + " l"; }
+  if (uc === "g" && ur === "g") return faltaReceta.toLocaleString("es-AR", { maximumFractionDigits: 1 }) + " g";
+  if (uc === "ml" && ur === "ml") return faltaReceta.toLocaleString("es-AR", { maximumFractionDigits: 1 }) + " ml";
+  if (uc === "u" && ur === "u") return Math.ceil(faltaReceta) + " u";
+  return faltaReceta.toLocaleString("es-AR", { maximumFractionDigits: 2 }) + " " + ur;
+}
+
+function precioSugeridoNum(costoTotPorc) {
+  return Math.ceil(costoTotPorc * 2.5 / 100) * 100;
+}
+
+function computeDishCostoIng(dish) {
+  let t = 0;
+  (dish.ingredients || []).forEach(ing => {
+    const p = state.products.find(x => x.id === ing.productId);
+    if (!p) return;
+    t += (ing.qty || 0) * precioPorUnidadReceta(p);
+  });
+  return t;
+}
+
+function showTab(name) {
+  TABS.forEach(t => { const el = document.getElementById("tab-" + t); if (el) el.classList.toggle("hidden", t !== name); });
+  if (name === "planner") renderPlanner();
+  if (name === "dishes") renderDishes();
+  if (name === "orders") renderOrderClients();
+}
+
+/* ---------- Tabs ---------- */
+document.querySelectorAll("nav button").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("nav button").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    showTab(btn.dataset.tab);
+  });
+});
+
+/* ---------- Export / import ---------- */
+document.getElementById("btn-export").addEventListener("click", () => {
+  const d = new Date().toISOString().slice(0, 10);
+  const blob = new Blob([JSON.stringify(state)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "menu-planner-backup-" + d + ".json";
+  a.click();
+  try { localStorage.setItem(LS_LAST_EXPORT, new Date().toISOString()); } catch { /* */ }
+  updateLastExportHint();
+  toast("Exportación lista");
+});
+document.getElementById("btn-import").addEventListener("click", () => document.getElementById("import-file").click());
+document.getElementById("import-file").addEventListener("change", e => {
+  const f = e.target.files && e.target.files[0];
+  e.target.value = "";
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const o = JSON.parse(r.result);
+      if (!Array.isArray(o.products) || !Array.isArray(o.dishes)) return alert("Archivo inválido");
+      if (!confirm("¿Reemplazar todos los datos con el backup?")) return;
+      state = normalizeState(o);
+      save();
+      editingProductId = null;
+      editingDishId = null;
+      editingOrderId = null;
+      renderProducts();
+      resetDishForm();
+      renderDishes();
+      renderOrderClients();
+      if (shopListData) shopListData = null;
+      const sho = document.getElementById("shop-out");
+      if (sho) sho.innerHTML = "";
+      resetOrderForm();
+      updateLastExportHint();
+      toast("Importación OK");
+    } catch { alert("No se pudo leer el JSON"); }
+  };
+  r.readAsText(f);
+});
+updateLastExportHint();
+
+function labelUnidadCompra(uc) {
+  if (uc === "u") return "unidad";
+  return uc || "";
+}
+
+function openModalCompra(pid) {
+  const p = state.products.find(x => x.id === pid);
+  if (!p) return;
+  modalCompraPid = pid;
+  const nm = document.getElementById("modal-compra-nombre");
+  if (nm) nm.textContent = p.name;
+  const c = document.getElementById("mc-cant");
+  const t = document.getElementById("mc-total");
+  const f = document.getElementById("mc-fecha");
+  if (c) c.value = "";
+  if (t) t.value = "";
+  if (f) f.value = new Date().toISOString().slice(0, 10);
+  const m = document.getElementById("modal-compra");
+  if (m) { m.classList.add("open"); m.setAttribute("aria-hidden", "false"); }
+}
+function closeModalCompra() {
+  modalCompraPid = null;
+  const mo = document.getElementById("modal-compra");
+  if (mo) { mo.classList.remove("open"); mo.setAttribute("aria-hidden", "true"); }
+}
+
+document.getElementById("mc-ok").addEventListener("click", () => {
+  const p = state.products.find(x => x.id === modalCompraPid);
+  if (!p) return closeModalCompra();
+  const cant = parseFloat(document.getElementById("mc-cant").value);
+  const total = parseFloat(document.getElementById("mc-total").value) || 0;
+  const fecha = document.getElementById("mc-fecha").value || new Date().toISOString().slice(0, 10);
+  if (!cant || cant <= 0) return alert("Poné la cantidad comprada (en unidad de compra)");
+  const uc = p.unidadCompra || "g";
+  const agrega = compraCantidadAStockReceta(p, cant);
+  p.stock = (parseFloat(p.stock) || 0) + agrega;
+  const pu = cant > 0 ? total / cant : 0;
+  p.precioCompra = pu;
+  if (!Array.isArray(p.historialCompras)) p.historialCompras = [];
+  p.historialCompras.push({ fecha, cantidad: cant, unidad: uc, precioTotal: total, precioUnitario: pu });
+  save();
+  closeModalCompra();
+  renderProducts();
+  const ulab = labelUnidadCompra(uc);
+  toast("Compra registrada: " + cant + " " + ulab + " de " + p.name + " a " + fmtARS(pu) + "/" + ulab);
+});
+document.getElementById("mc-cancel").addEventListener("click", closeModalCompra);
+
+/* ---------- Products ---------- */
+const pName = document.getElementById("p-name");
+const pStock = document.getElementById("p-stock");
+const pUnit = document.getElementById("p-unit");
+const pUc = document.getElementById("p-uc");
+const pPrecio = document.getElementById("p-precio-compra");         // campo = cantidad comprada
+const pPrecioTotal = document.getElementById("p-precio-total-pago"); // campo = precio total pagado
+const pPrecioHint = document.getElementById("p-precio-hint");
+const pStockMinF = document.getElementById("p-stock-min");
+
+function calcPrecioUnitario() {
+  const total = parseFloat(pPrecioTotal && pPrecioTotal.value) || 0;
+  const cant  = parseFloat(pPrecio && pPrecio.value) || 0;
+  const pu    = (cant > 0 && total > 0) ? total / cant : 0;
+  const uc    = pUc ? pUc.value : "g";
+  if (pPrecioHint) {
+    if (pu > 0) pPrecioHint.textContent = "→ $" + pu.toFixed(2) + " / " + uc;
+    else pPrecioHint.textContent = "";
+  }
+  return pu;
+}
+[pPrecio, pPrecioTotal, pUc].forEach(el => { if (el) el.addEventListener("input", calcPrecioUnitario); if (el) el.addEventListener("change", calcPrecioUnitario); });
+const pCatF = document.getElementById("p-cat");
+const pStockBonus = document.getElementById("p-stock-bonus");
+const pCal = document.getElementById("p-cal");
+const pProt = document.getElementById("p-prot");
+const pFat = document.getElementById("p-fat");
+const pCarb = document.getElementById("p-carb");
+const pFilterQ = document.getElementById("p-filter-q");
+const pFilterBajo = document.getElementById("p-filter-bajo");
+const pFilterSort = document.getElementById("p-filter-sort");
+function selOptsReceta(v) { return ["g", "ml", "u"].map(x => "<option value=\"" + x + "\"" + (x === v ? " selected" : "") + ">" + (x === "u" ? "unidad" : x) + "</option>").join(""); }
+function selOptsCompra(v) { return ["g", "kg", "ml", "l", "u"].map(x => "<option value=\"" + x + "\"" + (x === v ? " selected" : "") + ">" + (x === "u" ? "unidad" : x) + "</option>").join(""); }
+
+function getFilteredProductList() {
+  let list = state.products.slice();
+  const q = normalize((pFilterQ && pFilterQ.value) || "");
+  if (q) list = list.filter(p => normalize(p.name).includes(q));
+  if (pFilterBajo && pFilterBajo.checked) {
+    list = list.filter(p => (p.stockMinimo || 0) > 0 && p.stock < p.stockMinimo);
+  }
+  const sort = (pFilterSort && pFilterSort.value) || "name";
+  if (sort === "name") list.sort((a, b) => a.name.localeCompare(b.name, "es"));
+  if (sort === "stock-asc") list.sort((a, b) => a.stock - b.stock);
+  if (sort === "stock-desc") list.sort((a, b) => b.stock - a.stock);
+  if (sort === "precio-ur") list.sort((a, b) => precioPorUnidadReceta(b) - precioPorUnidadReceta(a));
+  if (sort === "cal") list.sort((a, b) => (b.cal || 0) - (a.cal || 0));
+  return list;
+}
+
+function updateProductLowAlert() {
+  const el = document.getElementById("p-low-alert");
+  if (!el) return;
+  const low = state.products.filter(p => (p.stockMinimo || 0) > 0 && p.stock < p.stockMinimo);
+  if (low.length === 0) { el.style.display = "none"; return; }
+  const names = low.map(p => p.name).slice(0, 6).join(", ") + (low.length > 6 ? "…" : "");
+  el.style.display = "block";
+  el.textContent = "⚠️ " + low.length + " producto" + (low.length === 1 ? "" : "s") + " por debajo del mínimo: " + names;
+}
+document.getElementById("p-add").addEventListener("click", () => {
+  const name = pName.value.trim();
+  if (!name) return alert("Poné un nombre");
+  const ur = pUnit.value;
+  const uc = pUc.value;
+  let st = parseFloat(pStock.value) || 0;
+  const tmp = { unidadReceta: ur, unidadCompra: uc };
+  const bonus = parseFloat(pStockBonus && pStockBonus.value) || 0;
+  if (bonus > 0) st += compraCantidadAStockReceta(tmp, bonus);
+  state.products.push({
+    id: uid(),
+    name,
+    stock: st,
+    unidadReceta: ur,
+    cal: parseFloat(pCal.value) || 0,
+    prot: parseFloat(pProt.value) || 0,
+    fat: parseFloat(pFat.value) || 0,
+    carb: parseFloat(pCarb.value) || 0,
+    precioCompra: calcPrecioUnitario(),
+    unidadCompra: uc,
+    stockMinimo: parseFloat(pStockMinF.value) || 0,
+    categoria: (pCatF.value || "").trim(),
+    historialCompras: []
+  });
+  save();
+  [pName, pStock, pCal, pProt, pFat, pCarb, pPrecio, pPrecioTotal, pStockMinF, pCatF, pStockBonus].forEach(i => { if (i) i.value = ""; });
+  if (pPrecioHint) pPrecioHint.textContent = "";
+  renderProducts();
+  toast("Producto agregado");
+});
+[pFilterQ, pFilterBajo, pFilterSort].forEach(el => { if (el) el.addEventListener("input", () => renderProducts()); if (el) el.addEventListener("change", () => renderProducts()); });
+
+function renderProducts() {
+  const tbody = document.getElementById("p-list");
+  if (!tbody) return;
+  updateProductLowAlert();
+  tbody.innerHTML = "";
+  const list = getFilteredProductList();
+  if (state.products.length === 0) {
+    tbody.innerHTML = "<tr><td colspan=\"8\" style=\"text-align:center; padding:1.5rem; color:var(--muted); font-size:0.88rem;\">📦 Todavía no agregaste productos. Buscá un alimento arriba o cargalo manualmente.</td></tr>";
+    return;
+  }
+  if (list.length === 0) {
+    tbody.innerHTML = "<tr><td colspan=\"8\" style=\"text-align:center; padding:1rem; color:var(--muted);\">Nada coincide con el filtro.</td></tr>";
+    return;
+  }
+  list.forEach(p => {
+    if (editingProductId === p.id) {
+      const tr = document.createElement("tr");
+      tr.className = "p-row-edit";
+      const nh = (p.historialCompras || []).length;
+      const histLi = nh ? [...(p.historialCompras || [])].sort((a, b) => (b.fecha || "").localeCompare(a.fecha || "")).map(h =>
+        "<li>" + (h.fecha || "") + ": " + h.cantidad + " " + (h.unidad || "") + " · total " + fmtARS(h.precioTotal != null ? h.precioTotal : 0) + " · " + fmtARS(h.precioUnitario != null ? h.precioUnitario : 0) + "/u</li>"
+      ).join("") : "";
+      const histBlock = nh ? "<div style=\"grid-column:1/-1; margin-top:0.55rem\"><button type=\"button\" class=\"ghost pe-toggle-hist\">Ver historial (" + nh + " compras)</button><div class=\"hist-panel hidden pe-hist-panel\"><ul style=\"margin:0;padding-left:1.1rem\">" + histLi + "</ul></div></div>" : "";
+      tr.innerHTML = "<td colspan=\"8\"><div class=\"row\" style=\"align-items:flex-end\">" +
+        "<label>Nombre<input type=\"text\" class=\"pe-name\" data-id=\"" + p.id + "\" value=\"" + p.name.replace(/"/g, "&quot;") + "\"/></label>" +
+        "<label>Stock<input type=\"number\" step=\"0.01\" class=\"pe-stock\" value=\"" + p.stock + "\"/></label>" +
+        "<label>Unid. receta<select class=\"pe-ur\">" + selOptsReceta(p.unidadReceta) + "</select></label>" +
+        "<label>Unid. compra<select class=\"pe-uc\">" + selOptsCompra(p.unidadCompra || p.unidadReceta) + "</select></label>" +
+        "<label>Precio total pagado ($)<input type=\"number\" step=\"0.01\" class=\"pe-ptotal\" placeholder=\"Ej: 3500\"/></label>" +
+        "<label>Cantidad comprada<input type=\"number\" step=\"0.01\" class=\"pe-pc\" placeholder=\"Ej: 500\"/></label>" +
+        "<div class=\"pe-precio-hint\" style=\"align-self:flex-end; font-size:0.78rem; color:var(--green-dark); background:var(--green-light); padding:0.4rem 0.6rem; border-radius:6px; white-space:nowrap\">Actual: " + (p.precioCompra > 0 ? fmtARS(p.precioCompra) + "/" + (p.unidadCompra || p.unidadReceta) : "sin precio") + "</div>" +
+        "<label>Stock mín.<input type=\"number\" step=\"0.01\" class=\"pe-sm\" value=\"" + (p.stockMinimo || 0) + "\"/></label>" +
+        "<label>Categoría<input type=\"text\" class=\"pe-cat\" value=\"" + (p.categoria || "").replace(/"/g, "&quot;") + "\"/></label>" +
+        "<label>Cal<input type=\"number\" step=\"0.1\" class=\"pe-cal\" value=\"" + p.cal + "\"/></label>" +
+        "<label>Prot<input type=\"number\" step=\"0.1\" class=\"pe-pr\" value=\"" + p.prot + "\"/></label>" +
+        "<label>Grasa<input type=\"number\" step=\"0.1\" class=\"pe-fat\" value=\"" + p.fat + "\"/></label>" +
+        "<label>Carbs<input type=\"number\" step=\"0.1\" class=\"pe-cb\" value=\"" + p.carb + "\"/></label>" +
+        "<button type=\"button\" class=\"primary pe-save\" data-id=\"" + p.id + "\">Guardar</button>" +
+        "<button type=\"button\" class=\"ghost pe-can\" data-id=\"" + p.id + "\">Cancelar</button></div>" + histBlock + "</td>";
+      tbody.appendChild(tr);
+      // hint dinámico en edición
+      const peUpdateHint = () => {
+        const ptotal = parseFloat(tr.querySelector(".pe-ptotal").value) || 0;
+        const pcant  = parseFloat(tr.querySelector(".pe-pc").value) || 0;
+        const pu = (ptotal > 0 && pcant > 0) ? ptotal / pcant : 0;
+        const uc = tr.querySelector(".pe-uc").value;
+        const hint = tr.querySelector(".pe-precio-hint");
+        if (hint && pu > 0) hint.textContent = "→ " + fmtARS(pu) + "/" + uc;
+      };
+      [".pe-ptotal", ".pe-pc", ".pe-uc"].forEach(sel => {
+        const el = tr.querySelector(sel);
+        if (el) { el.addEventListener("input", peUpdateHint); el.addEventListener("change", peUpdateHint); }
+      });
+
+      tr.querySelector(".pe-save").addEventListener("click", () => {
+        const nm = tr.querySelector(".pe-name").value.trim();
+        if (!nm) return alert("El nombre no puede estar vacío");
+        const pr = state.products.find(x => x.id === p.id);
+        pr.name = nm;
+        pr.stock = parseFloat(tr.querySelector(".pe-stock").value) || 0;
+        pr.unidadReceta = tr.querySelector(".pe-ur").value;
+        pr.unidadCompra = tr.querySelector(".pe-uc").value;
+        // Solo actualiza precio si se ingresaron nuevos valores; si no, conserva el actual
+        const ptotal = parseFloat(tr.querySelector(".pe-ptotal").value) || 0;
+        const pcant  = parseFloat(tr.querySelector(".pe-pc").value) || 0;
+        if (ptotal > 0 && pcant > 0) pr.precioCompra = ptotal / pcant;
+        // else: mantiene pr.precioCompra existente
+        pr.stockMinimo = parseFloat(tr.querySelector(".pe-sm").value) || 0;
+        pr.categoria = tr.querySelector(".pe-cat").value.trim();
+        pr.cal = parseFloat(tr.querySelector(".pe-cal").value) || 0;
+        pr.prot = parseFloat(tr.querySelector(".pe-pr").value) || 0;
+        pr.fat = parseFloat(tr.querySelector(".pe-fat").value) || 0;
+        pr.carb = parseFloat(tr.querySelector(".pe-cb").value) || 0;
+        save();
+        editingProductId = null;
+        renderProducts();
+        renderDishes();
+        toast("Guardado");
+      });
+      tr.querySelector(".pe-can").addEventListener("click", () => { editingProductId = null; renderProducts(); });
+      const tbtn = tr.querySelector(".pe-toggle-hist");
+      if (tbtn) {
+        tbtn.addEventListener("click", () => {
+          const hp = tr.querySelector(".pe-hist-panel");
+          if (hp) hp.classList.toggle("hidden");
+        });
+      }
+      return;
+    }
+    const tr = document.createElement("tr");
+    const bajo = (p.stockMinimo || 0) > 0 && p.stock < p.stockMinimo;
+    if (bajo) tr.className = "stock-bajo";
+    const px = precioPorUnidadReceta(p);
+    const nm = (bajo ? "⚠️ " : "") + p.name;
+    tr.innerHTML = "<td><strong>" + nm + "</strong></td>" +
+      "<td><input type=\"number\" step=\"0.01\" value=\"" + p.stock + "\" data-id=\"" + p.id + "\" class=\"edit-stock\" style=\"width:100px\"/> " + p.unidadReceta + "</td>" +
+      "<td>" + (px > 0 ? fmtARS(px) : "—") + "</td>" +
+      "<td>" + p.cal + "</td><td>" + p.prot + "</td><td>" + p.fat + "</td><td>" + p.carb + "</td>" +
+      "<td><button type=\"button\" class=\"ghost\" data-pedit=\"" + p.id + "\">✏️ Editar</button> " +
+      "<button type=\"button\" class=\"ghost\" data-pcompra=\"" + p.id + "\">🛒 Compré</button> " +
+      "<button type=\"button\" class=\"ghost danger\" data-del=\"" + p.id + "\">Borrar</button></td>";
+    tbody.appendChild(tr);
+  });
+  tbody.querySelectorAll(".edit-stock").forEach(i => {
+    i.addEventListener("change", e => {
+      const pr = state.products.find(x => x.id === e.target.dataset.id);
+      pr.stock = parseFloat(e.target.value) || 0;
+      save();
+      updateProductLowAlert();
+    });
+  });
+  tbody.querySelectorAll("[data-pedit]").forEach(b => {
+    b.addEventListener("click", () => { editingProductId = b.dataset.pedit; renderProducts(); });
+  });
+  tbody.querySelectorAll("[data-pcompra]").forEach(b => {
+    b.addEventListener("click", () => openModalCompra(b.dataset.pcompra));
+  });
+  tbody.querySelectorAll("[data-del]").forEach(b => {
+    b.addEventListener("click", () => {
+      if (!confirm("¿Borrar producto?")) return;
+      if (editingProductId === b.dataset.del) editingProductId = null;
+      state.products = state.products.filter(x => x.id !== b.dataset.del);
+      save();
+      renderProducts();
+    });
+  });
+}
+
+/* ---------- Base de alimentos Argentina - macros por 100g ---------- */
+/* Fuente: ARGENFOODS (UNLu) + Datos actualizados composición nutricional pollo argentino + SARA 2 */
+const FOOD_DB = [
+  // Carnes - Vacuno
+  { name: "Vacuno, cuadril/bife angosto flaco, crudo", cat: "Carnes", cal: 111, prot: 21, fat: 3, carb: 0 },
+  { name: "Vacuno, bife a la parrilla", cat: "Carnes", cal: 189, prot: 24.6, fat: 10.1, carb: 0 },
+  { name: "Vacuno, lomo crudo", cat: "Carnes", cal: 116, prot: 20, fat: 4, carb: 0 },
+  { name: "Vacuno, nalga cruda", cat: "Carnes", cal: 97, prot: 21.2, fat: 1.4, carb: 0 },
+  { name: "Vacuno, peceto de novillito, crudo", cat: "Carnes", cal: 125, prot: 23, fat: 1.9, carb: 0 },
+  { name: "Vacuno, bola de lomo novillito, crudo", cat: "Carnes", cal: 114, prot: 22, fat: 3.2, carb: 0 },
+  { name: "Vacuno, paleta de novillito, crudo", cat: "Carnes", cal: 125, prot: 19, fat: 5.5, carb: 0 },
+  { name: "Vacuno, colita de cuadril, cruda", cat: "Carnes", cal: 143, prot: 21, fat: 6.7, carb: 0 },
+  { name: "Vacuno, tapa de cuadril, cruda", cat: "Carnes", cal: 211, prot: 20, fat: 15, carb: 0 },
+  { name: "Vacuno, vacío a la parrilla", cat: "Carnes", cal: 258, prot: 25.6, fat: 17.3, carb: 0 },
+  { name: "Vacuno, hamburguesa cruda", cat: "Carnes", cal: 218, prot: 17.3, fat: 16.5, carb: 2.6 },
+  { name: "Vacuno, hígado crudo", cat: "Carnes", cal: 132, prot: 19.7, fat: 3.2, carb: 6.0 },
+  // Carnes - Pollo (datos actualizados - Estudio composición nutricional pollo argentino)
+  { name: "Pechuga de pollo sin piel, cocida", cat: "Carnes", cal: 107, prot: 23.7, fat: 1.4, carb: 0 },
+  { name: "Pechuga de pollo con piel, cocida", cat: "Carnes", cal: 161, prot: 20.2, fat: 8.9, carb: 0 },
+  { name: "Pata-muslo de pollo sin piel, cocida", cat: "Carnes", cal: 127, prot: 19.9, fat: 5.3, carb: 0 },
+  { name: "Pata-muslo de pollo con piel, cocida", cat: "Carnes", cal: 200, prot: 17.0, fat: 14.7, carb: 0 },
+  { name: "Pollo entero crudo (con piel)", cat: "Carnes", cal: 121, prot: 18.5, fat: 5.0, carb: 0 },
+  // Carnes - Cerdo
+  { name: "Cerdo, costilla flaca cruda", cat: "Carnes", cal: 250, prot: 19.9, fat: 18.9, carb: 0 },
+  { name: "Cerdo, costilla a la parrilla", cat: "Carnes", cal: 320, prot: 25.2, fat: 24.3, carb: 0 },
+  { name: "Cerdo, panceta", cat: "Carnes", cal: 670, prot: 8.3, fat: 70.8, carb: 0 },
+  { name: "Cerdo, chorizo fresco crudo", cat: "Carnes", cal: 454, prot: 13, fat: 44.2, carb: 1.1 },
+  // Carnes - Cordero
+  { name: "Cordero, paleta cruda", cat: "Carnes", cal: 99, prot: 18.7, fat: 2.7, carb: 0 },
+  { name: "Cordero, paleta flaca a la parrilla", cat: "Carnes", cal: 182, prot: 28, fat: 7.8, carb: 0 },
+  // Fiambres
+  { name: "Cerdo, jamón cocido", cat: "Fiambres", cal: 211, prot: 20.3, fat: 14.4, carb: 0 },
+  { name: "Cerdo, jamón crudo", cat: "Fiambres", cal: 473, prot: 18, fat: 44.6, carb: 0 },
+  { name: "Jamón cocido reducido en colesterol", cat: "Fiambres", cal: 98, prot: 18, fat: 2.5, carb: 3.1 },
+  { name: "Mortadela reducida en grasa y sodio", cat: "Fiambres", cal: 139, prot: 16, fat: 5.7, carb: 4.0 },
+  { name: "Salame reducido en sodio y colesterol", cat: "Fiambres", cal: 134, prot: 22, fat: 4.6, carb: 3.9 },
+  { name: "Salchicha tipo Viena", cat: "Fiambres", cal: 211, prot: 11.3, fat: 13.6, carb: 3.9 },
+  { name: "Salchicha light tipo Viena", cat: "Fiambres", cal: 136, prot: 14.2, fat: 4.4, carb: 3.6 },
+  // Pescados y mariscos
+  { name: "Merluza cruda", cat: "Pescados", cal: 81, prot: 17.1, fat: 1.3, carb: 0.1 },
+  { name: "Anchoa fresca cruda", cat: "Pescados", cal: 92, prot: 21.5, fat: 0.4, carb: 0.5 },
+  { name: "Lenguado crudo", cat: "Pescados", cal: 78, prot: 17.5, fat: 0.8, carb: 0.2 },
+  { name: "Pescadilla cruda", cat: "Pescados", cal: 97, prot: 17.8, fat: 2.8, carb: 0.2 },
+  { name: "Corvina blanca cruda", cat: "Pescados", cal: 97, prot: 19.5, fat: 1.9, carb: 0.4 },
+  { name: "Caballa fresca cruda", cat: "Pescados", cal: 232, prot: 22, fat: 15.8, carb: 0.4 },
+  { name: "Sardina fueguina cruda", cat: "Pescados", cal: 136, prot: 14, fat: 8.9, carb: 0 },
+  { name: "Bonito fresco crudo", cat: "Pescados", cal: 219, prot: 22, fat: 14.5, carb: 0 },
+  { name: "Besugo fresco crudo", cat: "Pescados", cal: 100, prot: 20.4, fat: 2.0, carb: 0 },
+  { name: "Brótola fresca cruda", cat: "Pescados", cal: 83, prot: 17.6, fat: 1.2, carb: 0.4 },
+  { name: "Pejerrey de mar crudo", cat: "Pescados", cal: 86, prot: 18.6, fat: 1.2, carb: 0.2 },
+  { name: "Sábalo crudo", cat: "Pescados", cal: 145, prot: 18, fat: 8.1, carb: 1.2 },
+  { name: "Surubí crudo", cat: "Pescados", cal: 110, prot: 18.2, fat: 4.0, carb: 0.2 },
+  { name: "Langostino crudo", cat: "Pescados", cal: 97, prot: 22, fat: 0.9, carb: 0.2 },
+  { name: "Camarón crudo", cat: "Pescados", cal: 91, prot: 21, fat: 0.8, carb: 0 },
+  { name: "Mejillón crudo", cat: "Pescados", cal: 64, prot: 11.9, fat: 1.1, carb: 1.7 },
+  { name: "Calamar crudo", cat: "Pescados", cal: 79, prot: 18.4, fat: 0.6, carb: 0 },
+  { name: "Centolla carne cruda", cat: "Pescados", cal: 66, prot: 13.9, fat: 1.1, carb: 0 },
+  // Huevos
+  { name: "Huevo de gallina entero crudo", cat: "Huevos", cal: 156, prot: 12, fat: 11.8, carb: 0.4 },
+  { name: "Clara de huevo cruda", cat: "Huevos", cal: 48, prot: 11.6, fat: 0.2, carb: 0 },
+  { name: "Clara de huevo cocida", cat: "Huevos", cal: 54, prot: 12.8, fat: 0.3, carb: 0 },
+  { name: "Yema de huevo cruda", cat: "Huevos", cal: 325, prot: 16.6, fat: 28.7, carb: 0 },
+  { name: "Huevo de gallina frito", cat: "Huevos", cal: 196, prot: 16.3, fat: 14.5, carb: 0 },
+  { name: "Huevo de codorniz entero crudo", cat: "Huevos", cal: 174, prot: 13.6, fat: 13.3, carb: 0.1 },
+  // Lácteos - Leche
+  { name: "Leche de vaca entera pasteurizada", cat: "Lácteos", cal: 57, prot: 3.1, fat: 2.9, carb: 4.6 },
+  { name: "Leche parcialm. descremada (vit A y D)", cat: "Lácteos", cal: 44, prot: 3.2, fat: 1.4, carb: 4.6 },
+  { name: "Leche en polvo descremada", cat: "Lácteos", cal: 370, prot: 35.5, fat: 1.0, carb: 52.2 },
+  { name: "Leche en polvo entera", cat: "Lácteos", cal: 489, prot: 25.8, fat: 24.8, carb: 40.9 },
+  { name: "Leche condensada Nestlé", cat: "Lácteos", cal: 328, prot: 8, fat: 8.1, carb: 55.8 },
+  // Lácteos - Yogur
+  { name: "Yogur entero natural", cat: "Lácteos", cal: 66, prot: 4.6, fat: 3.0, carb: 5.3 },
+  { name: "Yogur entero saborizado", cat: "Lácteos", cal: 88, prot: 4.4, fat: 2.4, carb: 12.4 },
+  { name: "Yogur descremado", cat: "Lácteos", cal: 59, prot: 4.3, fat: 0.2, carb: 5.9 },
+  { name: "Yogur descremado bebible", cat: "Lácteos", cal: 30, prot: 3.3, fat: 0.1, carb: 4.1 },
+  { name: "Yogur descremado fortificado con Ca", cat: "Lácteos", cal: 48, prot: 4.6, fat: 0.1, carb: 7.1 },
+  // Lácteos - Quesos
+  { name: "Queso crema entero untable", cat: "Lácteos", cal: 246, prot: 6.6, fat: 22.6, carb: 3.9 },
+  { name: "Queso descremado untable", cat: "Lácteos", cal: 82, prot: 13.7, fat: 0.3, carb: 6.1 },
+  { name: "Queso semidescremado untable", cat: "Lácteos", cal: 104, prot: 11.5, fat: 4.0, carb: 5.5 },
+  { name: "Queso Blanco Argentino semimagro", cat: "Lácteos", cal: 104, prot: 11.5, fat: 4.0, carb: 5.6 },
+  { name: "Queso cremoso", cat: "Lácteos", cal: 302, prot: 19.7, fat: 22.9, carb: 4.2 },
+  { name: "Queso cuartirolo", cat: "Lácteos", cal: 291, prot: 20.8, fat: 21.4, carb: 3.9 },
+  { name: "Queso Por Salut", cat: "Lácteos", cal: 301, prot: 20.4, fat: 22.7, carb: 3.7 },
+  { name: "Queso mozarella", cat: "Lácteos", cal: 282, prot: 23.6, fat: 19.3, carb: 3.3 },
+  { name: "Queso Pategrás", cat: "Lácteos", cal: 410, prot: 24.8, fat: 34.5, carb: 0 },
+  { name: "Queso Cheddar", cat: "Lácteos", cal: 357, prot: 29.5, fat: 26.5, carb: 0 },
+  { name: "Queso Holanda", cat: "Lácteos", cal: 345, prot: 25.1, fat: 27.2, carb: 0 },
+  { name: "Queso Fontina", cat: "Lácteos", cal: 340, prot: 24.3, fat: 33.6, carb: 0 },
+  { name: "Queso Roquefort", cat: "Lácteos", cal: 426, prot: 19.2, fat: 38.8, carb: 0 },
+  { name: "Queso Parmesano", cat: "Lácteos", cal: 350, prot: 32.7, fat: 24.4, carb: 0 },
+  { name: "Queso Reggianito", cat: "Lácteos", cal: 365, prot: 33.4, fat: 24.2, carb: 3.4 },
+  { name: "Queso Sardo", cat: "Lácteos", cal: 402, prot: 30, fat: 29.1, carb: 5.0 },
+  { name: "Queso Provolone", cat: "Lácteos", cal: 391, prot: 32.1, fat: 29.2, carb: 0 },
+  { name: "Queso Sbrinz", cat: "Lácteos", cal: 357, prot: 29.4, fat: 26.6, carb: 0 },
+  { name: "Ricota de leche entera", cat: "Lácteos", cal: 168, prot: 11.6, fat: 11.8, carb: 4.0 },
+  { name: "Ricota semidescremada", cat: "Lácteos", cal: 168, prot: 11.6, fat: 11.7, carb: 4.0 },
+  { name: "Manteca fresca", cat: "Lácteos", cal: 758, prot: 0.5, fat: 84, carb: 0 },
+  // Cereales - Arroz
+  { name: "Arroz blanco pulido crudo", cat: "Cereales", cal: 339, prot: 6.9, fat: 0.2, carb: 79.2 },
+  { name: "Arroz blanco pulido hervido", cat: "Cereales", cal: 82, prot: 1.4, fat: 0.1, carb: 19.4 },
+  // Cereales - Avena
+  { name: "Avena arrollada cruda", cat: "Cereales", cal: 383, prot: 15.6, fat: 7.8, carb: 62.5 },
+  { name: "Avena arrollada hervida", cat: "Cereales", cal: 86, prot: 3.8, fat: 1.9, carb: 15.8 },
+  // Cereales - Maíz
+  { name: "Polenta (harina amarilla) cruda", cat: "Cereales", cal: 369, prot: 11.1, fat: 3.2, carb: 73.9 },
+  { name: "Polenta hervida", cat: "Cereales", cal: 68, prot: 3.2, fat: 0.8, carb: 13.7 },
+  { name: "Choclo", cat: "Cereales", cal: 97, prot: 3.7, fat: 1.2, carb: 20.5 },
+  { name: "Maíz grano entero crudo", cat: "Cereales", cal: 346, prot: 9.5, fat: 0.9, carb: 74.9 },
+  // Cereales - Trigo
+  { name: "Trigo, harina 0000", cat: "Cereales", cal: 348, prot: 10.2, fat: 2.6, carb: 70.8 },
+  { name: "Trigo, harina 000", cat: "Cereales", cal: 340, prot: 10.3, fat: 2.7, carb: 68.7 },
+  { name: "Trigo, harina integral", cat: "Cereales", cal: 308, prot: 11.4, fat: 3.0, carb: 58.8 },
+  { name: "Trigo, salvado", cat: "Cereales", cal: 171, prot: 16.3, fat: 5.5, carb: 14.0 },
+  { name: "Trigo, sémola cruda", cat: "Cereales", cal: 349, prot: 11.7, fat: 0.9, carb: 73.4 },
+  { name: "Trigo, sémola hervida", cat: "Cereales", cal: 70, prot: 2.4, fat: 0, carb: 15.0 },
+  { name: "Trigo, tallarines frescos hervidos", cat: "Cereales", cal: 98, prot: 4.1, fat: 1.5, carb: 16.9 },
+  { name: "Trigo, grisines", cat: "Cereales", cal: 342, prot: 12.5, fat: 0.2, carb: 72.6 },
+  { name: "Trigo, grano entero crudo", cat: "Cereales", cal: 347, prot: 12.4, fat: 2.0, carb: 69.8 },
+  // Panes
+  { name: "Pan francés", cat: "Cereales", cal: 268, prot: 8.4, fat: 0.7, carb: 57.0 },
+  { name: "Pan alemán (lactal)", cat: "Cereales", cal: 264, prot: 8.9, fat: 0.2, carb: 56.7 },
+  { name: "Pan criollo", cat: "Cereales", cal: 280, prot: 8.7, fat: 0.3, carb: 60.7 },
+  { name: "Pan de Viena", cat: "Cereales", cal: 307, prot: 9.8, fat: 1.9, carb: 62.6 },
+  { name: "Pan de salvado", cat: "Cereales", cal: 223, prot: 9.8, fat: 1.6, carb: 42.3 },
+  { name: "Pan negro con levadura comprimida", cat: "Cereales", cal: 269, prot: 9.5, fat: 2.4, carb: 52.4 },
+  { name: "Pan de centeno", cat: "Cereales", cal: 206, prot: 8.7, fat: 0.6, carb: 48.9 },
+  // Galletitas
+  { name: "Galletita agua Traviata", cat: "Cereales", cal: 437, prot: 12.2, fat: 13.1, carb: 67.6 },
+  { name: "Galletita agua Express", cat: "Cereales", cal: 442, prot: 13.5, fat: 15.5, carb: 62.0 },
+  { name: "Galletita dulce Manón", cat: "Cereales", cal: 417, prot: 8.5, fat: 10.1, carb: 73.0 },
+  { name: "Galletita de harina integral", cat: "Cereales", cal: 411, prot: 10.6, fat: 15.8, carb: 56.5 },
+  // Otros cereales
+  { name: "Quinoa (semilla cruda)", cat: "Cereales", cal: 354, prot: 13.8, fat: 5.1, carb: 63.3 },
+  { name: "Quinoa harina", cat: "Cereales", cal: 341, prot: 4.4, fat: 1.0, carb: 78.7 },
+  { name: "Cebada perlada cruda", cat: "Cereales", cal: 317, prot: 10.2, fat: 1.5, carb: 74.9 },
+  { name: "Amaranto semilla cruda", cat: "Cereales", cal: 384, prot: 15.3, fat: 7.6, carb: 63.6 },
+  { name: "Tapioca cruda (harina mandioca)", cat: "Cereales", cal: 336, prot: 2.0, fat: 0, carb: 82.0 },
+  // Legumbres
+  { name: "Lenteja seca entera cruda", cat: "Legumbres", cal: 350, prot: 20.8, fat: 0.8, carb: 64.8 },
+  { name: "Garbanzo seco hervido", cat: "Legumbres", cal: 125, prot: 6.1, fat: 2.2, carb: 20.2 },
+  { name: "Poroto seco crudo", cat: "Legumbres", cal: 290, prot: 23.9, fat: 2.8, carb: 42.3 },
+  { name: "Poroto enlatado", cat: "Legumbres", cal: 89, prot: 8.4, fat: 0.9, carb: 11.9 },
+  { name: "Poroto negro seco", cat: "Legumbres", cal: 306, prot: 20.6, fat: 1.0, carb: 61.5 },
+  { name: "Poroto colorado seco", cat: "Legumbres", cal: 333, prot: 19.6, fat: 1.2, carb: 61.0 },
+  { name: "Poroto alubia seco", cat: "Legumbres", cal: 337, prot: 19.8, fat: 0.8, carb: 62.8 },
+  { name: "Poroto pallares seco", cat: "Legumbres", cal: 322, prot: 16.6, fat: 0.6, carb: 63.3 },
+  { name: "Arveja seca entera cruda", cat: "Legumbres", cal: 304, prot: 22.5, fat: 2.9, carb: 46.9 },
+  { name: "Arveja seca partida hervida", cat: "Legumbres", cal: 129, prot: 8.2, fat: 0.7, carb: 22.5 },
+  { name: "Arveja fresca cruda", cat: "Legumbres", cal: 102, prot: 8.9, fat: 0, carb: 16.6 },
+  { name: "Arveja fresca enlatada", cat: "Legumbres", cal: 105, prot: 6.0, fat: 0.8, carb: 18.3 },
+  { name: "Soja poroto seco crudo", cat: "Legumbres", cal: 356, prot: 34.6, fat: 24.2, carb: 11.2 },
+  { name: "Haba semilla inmadura cruda", cat: "Legumbres", cal: 99, prot: 6.7, fat: 0.8, carb: 16.3 },
+  { name: "Chaucha vaina y semilla cruda", cat: "Legumbres", cal: 22, prot: 2.4, fat: 0, carb: 3.2 },
+  // Verduras
+  { name: "Papa pulpa cruda", cat: "Verduras", cal: 88, prot: 2.7, fat: 0, carb: 19.3 },
+  { name: "Papa pulpa hervida", cat: "Verduras", cal: 88, prot: 2.4, fat: 0, carb: 19.6 },
+  { name: "Papa frita en bastón", cat: "Verduras", cal: 162, prot: 2.9, fat: 6.2, carb: 23.6 },
+  { name: "Batata cruda", cat: "Verduras", cal: 84, prot: 1.1, fat: 0, carb: 19.8 },
+  { name: "Batata hervida", cat: "Verduras", cal: 92, prot: 1.2, fat: 0, carb: 21.7 },
+  { name: "Cebolla blanca cruda", cat: "Verduras", cal: 17, prot: 0.8, fat: 0, carb: 3.5 },
+  { name: "Tomate fresco crudo", cat: "Verduras", cal: 20, prot: 1.0, fat: 0, carb: 4.1 },
+  { name: "Tomate hervido", cat: "Verduras", cal: 21, prot: 1.0, fat: 0, carb: 4.2 },
+  { name: "Zanahoria pelada cruda", cat: "Verduras", cal: 53, prot: 1.1, fat: 0, carb: 12.0 },
+  { name: "Zapallo fresco crudo", cat: "Verduras", cal: 27, prot: 0.5, fat: 0.2, carb: 5.8 },
+  { name: "Zapallito tierno crudo", cat: "Verduras", cal: 13, prot: 0.8, fat: 0, carb: 2.4 },
+  { name: "Zapallito tierno hervido", cat: "Verduras", cal: 16, prot: 1.3, fat: 0, carb: 2.8 },
+  { name: "Ajo bulbo crudo", cat: "Verduras", cal: 99, prot: 4.4, fat: 0.2, carb: 20.0 },
+  { name: "Espinaca hoja cruda", cat: "Verduras", cal: 24, prot: 3.9, fat: 0, carb: 2.0 },
+  { name: "Espinaca hervida", cat: "Verduras", cal: 13, prot: 2.5, fat: 0, carb: 0.7 },
+  { name: "Brócoli tallo y hojas crudo", cat: "Verduras", cal: 37, prot: 3.3, fat: 0.2, carb: 5.5 },
+  { name: "Coliflor pimpollo crudo", cat: "Verduras", cal: 31, prot: 2.4, fat: 0.2, carb: 4.9 },
+  { name: "Acelga hoja", cat: "Verduras", cal: 15, prot: 2.9, fat: 0.2, carb: 0.4 },
+  { name: "Acelga tallo", cat: "Verduras", cal: 8, prot: 1.2, fat: 0.1, carb: 0.6 },
+  { name: "Achicoria hoja (lechuga)", cat: "Verduras", cal: 21, prot: 1.6, fat: 0.3, carb: 2.9 },
+  { name: "Escarola crespa cruda", cat: "Verduras", cal: 24, prot: 1.6, fat: 0.2, carb: 4.0 },
+  { name: "Radicheta cruda", cat: "Verduras", cal: 20, prot: 2.2, fat: 0, carb: 3.0 },
+  { name: "Repollo blanco crudo", cat: "Verduras", cal: 17, prot: 2.4, fat: 0, carb: 1.9 },
+  { name: "Repollo blanco hervido", cat: "Verduras", cal: 16, prot: 2.2, fat: 0, carb: 1.8 },
+  { name: "Repollito Bruselas crudo", cat: "Verduras", cal: 58, prot: 4.4, fat: 0.5, carb: 8.9 },
+  { name: "Berenjena cruda", cat: "Verduras", cal: 28, prot: 1.1, fat: 0.2, carb: 5.5 },
+  { name: "Pepino crudo", cat: "Verduras", cal: 15, prot: 0.7, fat: 0.1, carb: 2.7 },
+  { name: "Alcaucil fresco", cat: "Verduras", cal: 63, prot: 2.9, fat: 0.4, carb: 11.9 },
+  { name: "Remolacha cruda", cat: "Verduras", cal: 54, prot: 2.4, fat: 0, carb: 11.1 },
+  { name: "Remolacha hervida", cat: "Verduras", cal: 36, prot: 1.0, fat: 0, carb: 7.9 },
+  { name: "Espárrago tallo tierno crudo", cat: "Verduras", cal: 26, prot: 2.2, fat: 0.2, carb: 3.9 },
+  { name: "Rabanito raíz crudo", cat: "Verduras", cal: 29, prot: 1.3, fat: 0.1, carb: 5.8 },
+  { name: "Perejil hoja cruda", cat: "Verduras", cal: 60, prot: 3.7, fat: 1.0, carb: 9.0 },
+  { name: "Puerro crudo", cat: "Verduras", cal: 45, prot: 2.5, fat: 0.4, carb: 7.9 },
+  { name: "Hinojo tallo crudo", cat: "Verduras", cal: 24, prot: 1.9, fat: 0.2, carb: 3.6 },
+  { name: "Berro (hojas y tallo) crudo", cat: "Verduras", cal: 23, prot: 1.7, fat: 0.3, carb: 3.3 },
+  { name: "Nabo raíz cruda", cat: "Verduras", cal: 10, prot: 1.0, fat: 0, carb: 1.5 },
+  // Frutas
+  { name: "Banana pulpa fresca", cat: "Frutas", cal: 99, prot: 1.2, fat: 0.2, carb: 23.0 },
+  { name: "Manzana pulpa cruda", cat: "Frutas", cal: 64, prot: 0.3, fat: 0.4, carb: 14.9 },
+  { name: "Pera pulpa cruda", cat: "Frutas", cal: 70, prot: 0.7, fat: 0.4, carb: 15.8 },
+  { name: "Frutilla pulpa cruda", cat: "Frutas", cal: 41, prot: 0.8, fat: 0.6, carb: 8.1 },
+  { name: "Palta pulpa fresca", cat: "Frutas", cal: 258, prot: 1.7, fat: 26.4, carb: 3.3 },
+  { name: "Durazno pulpa crudo", cat: "Frutas", cal: 51, prot: 0.5, fat: 0.1, carb: 12.0 },
+  { name: "Damasco pulpa crudo", cat: "Frutas", cal: 57, prot: 1.0, fat: 0.1, carb: 12.9 },
+  { name: "Ciruela pulpa fresca", cat: "Frutas", cal: 56, prot: 0.7, fat: 0.2, carb: 12.9 },
+  { name: "Ciruela pasa cruda", cat: "Frutas", cal: 255, prot: 1.9, fat: 0.1, carb: 61.6 },
+  { name: "Limón pulpa", cat: "Frutas", cal: 44, prot: 0.9, fat: 0.6, carb: 8.7 },
+  { name: "Pomelo pulpa", cat: "Frutas", cal: 26, prot: 0.5, fat: 0, carb: 5.9 },
+  { name: "Sandía pulpa", cat: "Frutas", cal: 31, prot: 0.5, fat: 0.2, carb: 6.9 },
+  { name: "Melón pulpa", cat: "Frutas", cal: 28, prot: 0.6, fat: 0.2, carb: 5.9 },
+  { name: "Ananá pulpa fresco", cat: "Frutas", cal: 58, prot: 0.4, fat: 0.2, carb: 13.7 },
+  { name: "Ananá enlatado", cat: "Frutas", cal: 87, prot: 0.4, fat: 0.1, carb: 21.1 },
+  { name: "Cereza pulpa fresca", cat: "Frutas", cal: 68, prot: 1.1, fat: 0.5, carb: 14.8 },
+  { name: "Kaki pulpa fresco", cat: "Frutas", cal: 87, prot: 0.8, fat: 0.4, carb: 20.0 },
+  { name: "Higo pulpa fresca", cat: "Frutas", cal: 88, prot: 1.4, fat: 0.4, carb: 19.6 },
+  { name: "Mora fresca", cat: "Frutas", cal: 69, prot: 1.2, fat: 0.6, carb: 14.6 },
+  { name: "Granada pulpa fresca", cat: "Frutas", cal: 75, prot: 0.6, fat: 0.2, carb: 17.7 },
+  { name: "Membrillo pulpa crudo", cat: "Frutas", cal: 58, prot: 0.3, fat: 0.1, carb: 13.9 },
+  { name: "Kinoto pulpa fresco", cat: "Frutas", cal: 73, prot: 0.9, fat: 0.1, carb: 17.1 },
+  { name: "Aceituna verde encurtida", cat: "Frutas", cal: 144, prot: 1.5, fat: 13.5, carb: 4.0 },
+  { name: "Coco pulpa fresco", cat: "Frutas", cal: 382, prot: 3.4, fat: 34.7, carb: 14.0 },
+  // Frutos secos
+  { name: "Maní con piel crudo", cat: "Frutos secos", cal: 576, prot: 33.2, fat: 44.3, carb: 11.1 },
+  { name: "Maní sin piel tostado", cat: "Frutos secos", cal: 592, prot: 34.8, fat: 45.5, carb: 10.8 },
+  { name: "Nuez pepita", cat: "Frutos secos", cal: 715, prot: 13.9, fat: 67.4, carb: 13.2 },
+  { name: "Avellana seca", cat: "Frutos secos", cal: 668, prot: 12.7, fat: 60.9, carb: 17.7 },
+  { name: "Castaña de Pará cruda", cat: "Frutos secos", cal: 731, prot: 18.1, fat: 72.1, carb: 2.4 },
+  { name: "Pistacho crudo", cat: "Frutos secos", cal: 648, prot: 22.3, fat: 54.0, carb: 18.1 },
+  { name: "Piñón de araucaria crudo", cat: "Frutos secos", cal: 221, prot: 14.6, fat: 1.2, carb: 37.9 },
+  // Aceites y grasas
+  { name: "Aceite de girasol", cat: "Aceites", cal: 900, prot: 0, fat: 100, carb: 0 },
+  { name: "Aceite de oliva", cat: "Aceites", cal: 900, prot: 0, fat: 100, carb: 0 },
+  { name: "Aceite de maíz", cat: "Aceites", cal: 900, prot: 0, fat: 100, carb: 0 },
+  { name: "Aceite de canola", cat: "Aceites", cal: 900, prot: 0, fat: 100, carb: 0 },
+  { name: "Aceite mezcla (girasol/oliva)", cat: "Aceites", cal: 900, prot: 0, fat: 100, carb: 0 },
+  { name: "Aceite de uva", cat: "Aceites", cal: 900, prot: 0, fat: 100, carb: 0 },
+  { name: "Grasa vacuna", cat: "Aceites", cal: 899, prot: 0, fat: 99.9, carb: 0 },
+  { name: "Grasa de cerdo", cat: "Aceites", cal: 898, prot: 0, fat: 99.8, carb: 0 },
+  { name: "Margarina 100% vegetal", cat: "Aceites", cal: 747, prot: 0, fat: 83, carb: 0 },
+  { name: "Margarina light (Manty liviana)", cat: "Aceites", cal: 504, prot: 0, fat: 56, carb: 0 },
+];
+
+function normalize(s) {
+  return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+}
+
+const offQuery = document.getElementById("off-query");
+const offResults = document.getElementById("off-results");
+
+function renderFoodResults(q) {
+  const nq = normalize(q.trim());
+  if (!nq) { offResults.innerHTML = ""; return; }
+  const items = FOOD_DB.filter(f => normalize(f.name).includes(nq) || normalize(f.cat).includes(nq)).slice(0, 20);
+  if (items.length === 0) {
+    offResults.innerHTML = `<div style="padding:0.7rem 1rem; background:#fff9e6; border-radius:8px; border:1px solid #ffe082; font-size:0.85rem; color:#b07800;">🔍 Sin resultados. Podés cargarlo manualmente en el formulario de abajo.</div>`;
+    return;
+  }
+  offResults.innerHTML = items.map((f, i) => `
+    <div class="food-result-item">
+      <div class="food-result-name">${f.name} <span class="pill">${f.cat}</span></div>
+      <span class="pill-yellow">${f.cal} kcal</span>
+      <span class="pill">${f.prot}g P</span>
+      <span class="pill">${f.fat}g G</span>
+      <span class="pill">${f.carb}g C</span>
+      <button class="primary" data-pick="${i}" style="padding:0.4rem 0.8rem; font-size:0.8rem">Usar</button>
+    </div>
+  `).join("");
+  offResults.querySelectorAll("[data-pick]").forEach(b => {
+    b.addEventListener("click", () => {
+      const f = items[parseInt(b.dataset.pick)];
+      pName.value = f.name;
+      pUnit.value = "g";
+      pCal.value = f.cal;
+      pProt.value = f.prot;
+      pFat.value = f.fat;
+      pCarb.value = f.carb;
+      pStock.focus();
+      offResults.innerHTML = `<div style="padding:0.7rem 1rem; background:var(--green-light); border-radius:8px; border:1px solid var(--border); font-size:0.88rem; color:var(--green-dark); font-weight:500;">✅ Cargado <strong>${f.name}</strong>. Completá stock, <strong>precio de compra y unidad de compra</strong> si aplica, y "+ Agregar".</div>`;
+    });
+  });
+}
+
+offQuery.addEventListener("input", () => renderFoodResults(offQuery.value));
+
+/* ---------- Dishes ---------- */
+const dName = document.getElementById("d-name");
+const dServings = document.getElementById("d-servings");
+const dIngredientsEl = document.getElementById("d-ingredients");
+
+function addIngredientRow(ing = { productId: "", qty: "" }) {
+  const row = document.createElement("div");
+  row.className = "ingredient-row";
+  const opts = state.products.map(p => {
+    const u = p.unidadReceta;
+    return `<option value="${p.id}" ${p.id === ing.productId ? "selected" : ""}>${p.name} (${u})</option>`;
+  }).join("");
+  row.innerHTML = `
+    <select class="ing-product"><option value="">-- elegí producto --</option>${opts}</select>
+    <input type="number" step="0.01" class="ing-qty" placeholder="cantidad" value="${ing.qty}"/>
+    <span class="muted ing-unit"></span>
+    <button class="ghost danger ing-del">✕</button>
+  `;
+  const selectEl = row.querySelector(".ing-product");
+  const unitEl = row.querySelector(".ing-unit");
+  const updUnit = () => {
+    const p = state.products.find(x => x.id === selectEl.value);
+    unitEl.textContent = p ? p.unidadReceta : "";
+  };
+  selectEl.addEventListener("change", updUnit);
+  updUnit();
+  row.querySelector(".ing-del").addEventListener("click", () => row.remove());
+  dIngredientsEl.appendChild(row);
+}
+
+document.getElementById("d-add-ing").addEventListener("click", () => addIngredientRow());
+
+document.getElementById("d-save").addEventListener("click", () => {
+  const name = dName.value.trim();
+  if (!name) return alert("Poné un nombre al plato");
+  const servings = parseInt(dServings.value) || 1;
+  const ingredients = [];
+  dIngredientsEl.querySelectorAll(".ingredient-row").forEach(r => {
+    const pid = r.querySelector(".ing-product").value;
+    const qty = parseFloat(r.querySelector(".ing-qty").value);
+    if (pid && qty > 0) ingredients.push({ productId: pid, qty });
+  });
+  if (ingredients.length === 0) return alert("Agregá al menos un ingrediente");
+
+  if (editingDishId) {
+    const d = state.dishes.find(x => x.id === editingDishId);
+    Object.assign(d, { name, servings, ingredients });
+  } else {
+    state.dishes.push({ id: uid(), name, servings, ingredients, costoExtra: 0, precioVenta: 0 });
+  }
+  save();
+  resetDishForm();
+  renderDishes();
+});
+
+document.getElementById("d-reset").addEventListener("click", resetDishForm);
+
+function resetDishForm() {
+  editingDishId = null;
+  dName.value = "";
+  dServings.value = 1;
+  dIngredientsEl.innerHTML = "";
+  addIngredientRow();
+}
+
+function computeDishMacros(dish) {
+  let cal = 0, prot = 0, fat = 0, carb = 0;
+  dish.ingredients.forEach(ing => {
+    const p = state.products.find(x => x.id === ing.productId);
+    if (!p) return;
+    const ur = p.unidadReceta;
+    const factor = ur === "u" ? ing.qty : ing.qty / 100;
+    cal += p.cal * factor;
+    prot += p.prot * factor;
+    fat += p.fat * factor;
+    carb += p.carb * factor;
+  });
+  return { cal, prot, fat, carb };
+}
+
+function renderDishes() {
+  const list = document.getElementById("d-list");
+  if (!list) return;
+  list.innerHTML = "";
+  if (state.dishes.length === 0) {
+    list.innerHTML = "<div style=\"padding:2rem; text-align:center; color:var(--muted); font-size:0.9rem;\">🍽️ Todavía no creaste ningún plato.<br><span style=\"font-size:0.8rem\">Completá el formulario de arriba para empezar.</span></div>";
+    return;
+  }
+  state.dishes.forEach(d => {
+    const total = computeDishMacros(d);
+    const sv = d.servings > 0 ? d.servings : 1;
+    const per = { cal: total.cal / sv, prot: total.prot / sv, fat: total.fat / sv, carb: total.carb / sv };
+    const ingList = d.ingredients.map(ing => {
+      const p = state.products.find(x => x.id === ing.productId);
+      const u = p ? p.unidadReceta : "";
+      return p ? "<li>" + p.name + ": " + ing.qty + " " + u + "</li>" : "";
+    }).join("");
+    const cIng = computeDishCostoIng(d);
+    const cIngPer = cIng / sv;
+    const extra = parseFloat(d.costoExtra) || 0;
+    const cTot = cIngPer + extra;
+    const sug = precioSugeridoNum(cTot);
+    const pv = parseFloat(d.precioVenta) || 0;
+    let margenHtml = "";
+    if (pv > 0) {
+      const m = (pv - cTot) / pv * 100;
+      const col = m >= 50 ? "var(--green-dark)" : m >= 25 ? "#ff9800" : "var(--danger)";
+      margenHtml = "<div class=\"macro\"><div class=\"v\" style=\"color:" + col + "\">" + m.toFixed(0) + "%</div><div class=\"l\">Margen real</div></div>";
+    }
+    const card = document.createElement("div");
+    card.className = "dish-card";
+    card.innerHTML = "<h4>" + d.name + " <span class=\"pill\">" + d.servings + " porc.</span></h4><ul>" + ingList + "</ul>" +
+      "<p style=\"font-size:0.75rem; color:var(--muted); margin:0.4rem 0; text-transform:uppercase; font-weight:600\">Costos (por porción)</p>" +
+      "<div class=\"dish-cost-grid\">" +
+      "<div class=\"macro\"><div class=\"v\">" + fmtARS(cIngPer) + "</div><div class=\"l\">Costo ingredientes</div></div>" +
+      "<div class=\"macro\"><div class=\"v\"><label style=\"text-transform:none; display:flex; flex-direction:column; gap:4px; align-items:center\">+ Extra $<input class=\"dish-in-cost inline-n\" data-dish=\"" + d.id + "\" type=\"number\" step=\"0.01\" min=\"0\" value=\"" + (d.costoExtra != null ? d.costoExtra : 0) + "\"/></label></div><div class=\"l\">/ porción</div></div>" +
+      "<div class=\"macro\"><div class=\"v\">" + fmtARS(cTot) + "</div><div class=\"l\">Costo total / porc.</div></div>" +
+      "<div class=\"macro\"><div class=\"v\">" + fmtARS(sug) + "</div><div class=\"l\">Precio sugerido (×2,5)</div></div>" +
+      "<div class=\"macro\"><div class=\"v\"><label style=\"text-transform:none; display:flex; flex-direction:column; gap:4px; align-items:center\">Precio venta $<input class=\"dish-in-pv inline-n\" data-dish=\"" + d.id + "\" type=\"number\" step=\"0.01\" min=\"0\" value=\"" + (d.precioVenta != null ? d.precioVenta : 0) + "\"/></label></div><div class=\"l\">(opcional)</div></div>" +
+      margenHtml +
+      "</div>" +
+      "<div class=\"macro-grid\" style=\"margin-top:0.6rem\">" +
+      "<div class=\"macro\"><div class=\"v\">" + per.cal.toFixed(0) + "</div><div class=\"l\">kcal</div></div>" +
+      "<div class=\"macro\"><div class=\"v\">" + per.prot.toFixed(1) + "g</div><div class=\"l\">prot</div></div>" +
+      "<div class=\"macro\"><div class=\"v\">" + per.fat.toFixed(1) + "g</div><div class=\"l\">grasa</div></div>" +
+      "<div class=\"macro\"><div class=\"v\">" + per.carb.toFixed(1) + "g</div><div class=\"l\">carbs</div></div></div>" +
+      "<div style=\"margin-top:0.85rem; display:flex; gap:0.4rem; flex-wrap:wrap\">" +
+      "<button type=\"button\" class=\"ghost\" data-edit=\"" + d.id + "\">✏️ Editar</button>" +
+      "<button type=\"button\" class=\"ghost danger\" data-del-dish=\"" + d.id + "\">🗑️ Borrar</button></div>";
+    list.appendChild(card);
+  });
+  list.querySelectorAll("[data-del-dish]").forEach(b => {
+    b.addEventListener("click", () => {
+      const np = pedidosQueReferencianPlato(b.dataset.delDish);
+      let msg = "¿Borrar plato?";
+      if (np > 0) msg = "Este plato está en " + np + " pedido(s). ¿Borrar igual?";
+      if (!confirm(msg)) return;
+      state.dishes = state.dishes.filter(x => x.id !== b.dataset.delDish);
+      save();
+      renderDishes();
+    });
+  });
+  list.querySelectorAll("[data-edit]").forEach(b => {
+    b.addEventListener("click", () => {
+      const d = state.dishes.find(x => x.id === b.dataset.edit);
+      editingDishId = d.id;
+      dName.value = d.name;
+      dServings.value = d.servings;
+      dIngredientsEl.innerHTML = "";
+      d.ingredients.forEach(addIngredientRow);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+  });
+  list.querySelectorAll(".dish-in-cost, .dish-in-pv").forEach(i => {
+    i.addEventListener("change", e => {
+      const dish = state.dishes.find(x => x.id === e.target.dataset.dish);
+      if (!dish) return;
+      if (e.target.classList.contains("dish-in-cost")) dish.costoExtra = parseFloat(e.target.value) || 0;
+      else dish.precioVenta = parseFloat(e.target.value) || 0;
+      save();
+      renderDishes();
+    });
+  });
+}
+
+/* ---------- Pedidos y compras ---------- */
+function nextEstadoO(e) { return ORDER_EST[(ORDER_EST.indexOf(e) + 1) % 4]; }
+
+function computeOrderTotal(items) {
+  let t = 0;
+  (items || []).forEach(it => {
+    const d = state.dishes.find(x => x.id === it.dishId);
+    if (!d) return;
+    t += (it.porciones || 0) * (parseFloat(d.precioVenta) || 0);
+  });
+  return t;
+}
+
+function startOfWeekMonday(ref) {
+  const x = new Date(ref);
+  x.setHours(0, 0, 0, 0);
+  const day = x.getDay();
+  const diff = day === 0 ? -6 : 1 - day;
+  x.setDate(x.getDate() + diff);
+  return x;
+}
+function endOfWeekSunday(ref) {
+  const s = startOfWeekMonday(ref);
+  const e = new Date(s);
+  e.setDate(e.getDate() + 6);
+  e.setHours(23, 59, 59, 999);
+  return e;
+}
+
+function orderFechaInFilter(fe, mode) {
+  if (mode === "semana") mode = "prox7";
+  if (mode === "todos" || !fe) return true;
+  const d = new Date(fe + "T12:00:00");
+  const t0 = new Date();
+  t0.setHours(0, 0, 0, 0);
+  if (mode === "hoy") return d.getTime() === t0.getTime();
+  if (mode === "prox7") { const t1 = new Date(t0); t1.setDate(t1.getDate() + 6); t1.setHours(23, 59, 59, 999); return d >= t0 && d <= t1; }
+  if (mode === "semana-cal") {
+    const s = startOfWeekMonday(new Date());
+    const e = endOfWeekSunday(new Date());
+    return d >= s && d <= e;
+  }
+  if (mode === "mes") return d.getMonth() === t0.getMonth() && d.getFullYear() === t0.getFullYear();
+  return true;
+}
+
+function textoBotonEstado(estado) {
+  if (estado === "pendiente") return "→ Preparando";
+  if (estado === "preparando") return "→ Entregado";
+  if (estado === "entregado") return "→ Pagado";
+  return "↺ Reabrir";
+}
+
+function pedidosQueReferencianPlato(dishId) {
+  return state.orders.filter(o => (o.items || []).some(it => it.dishId === dishId)).length;
+}
+
+function resetOrderForm() {
+  editingOrderId = null;
+  const ts = document.getElementById("o-form-title-text");
+  if (ts) ts.textContent = "Nuevo pedido";
+  const bs = document.getElementById("o-save");
+  if (bs) bs.textContent = "Guardar pedido";
+  const ce = document.getElementById("o-cancel-edit");
+  if (ce) ce.classList.add("hidden");
+  const cli = document.getElementById("o-cliente");
+  if (cli) cli.value = "";
+  const fe = document.getElementById("o-fecha");
+  const td = new Date().toISOString().slice(0, 10);
+  if (fe) fe.value = td;
+  const pg = document.getElementById("o-pago");
+  if (pg) pg.value = "efectivo";
+  const nt = document.getElementById("o-notas");
+  if (nt) nt.value = "";
+  const od = document.getElementById("o-new-dir"); if (od) od.value = "";
+  const on = document.getElementById("o-new-notas"); if (on) on.value = "";
+  if (oLinesEl) { oLinesEl.innerHTML = ""; addOrderLineRow({}); }
+  orderLive();
+}
+
+function fillOrderFormFromOrder(o) {
+  editingOrderId = o.id;
+  const ts = document.getElementById("o-form-title-text");
+  if (ts) ts.textContent = "Editar pedido";
+  const bs = document.getElementById("o-save");
+  if (bs) bs.textContent = "Actualizar pedido";
+  const ce = document.getElementById("o-cancel-edit");
+  if (ce) ce.classList.remove("hidden");
+  const cli = document.getElementById("o-cliente");
+  if (cli) cli.value = o.clienteId || "";
+  const fe = document.getElementById("o-fecha");
+  if (fe) fe.value = o.fechaEntrega || new Date().toISOString().slice(0, 10);
+  const pg = document.getElementById("o-pago");
+  if (pg) pg.value = o.formaPago || "efectivo";
+  const nt = document.getElementById("o-notas");
+  if (nt) nt.value = o.notas || "";
+  if (oLinesEl) {
+    oLinesEl.innerHTML = "";
+    (o.items || []).forEach(it => addOrderLineRow(it));
+    if (!(o.items || []).length) addOrderLineRow({});
+  }
+  orderLive();
+  const fc = document.getElementById("o-form-card");
+  if (fc) fc.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+const oLinesEl = document.getElementById("o-lines");
+function addOrderLineRow(ing) {
+  if (!oLinesEl) return;
+  const row = document.createElement("div");
+  row.className = "ingredient-row";
+  const opts = state.dishes.map(d => "<option value=\"" + d.id + "\">" + d.name + "</option>").join("");
+  row.innerHTML = "<select class=\"ol-dish\" style=\"min-width:180px\"><option value=\"\">-- plato --</option>" + opts + "</select>" +
+    "<input type=\"number\" class=\"ol-porc\" min=\"1\" step=\"1\" placeholder=\"porciones\" value=\"" + (ing.porciones || "") + "\"/>" +
+    "<button type=\"button\" class=\"ghost danger ol-x\">✕</button>";
+  if (ing.dishId) row.querySelector(".ol-dish").value = ing.dishId;
+  row.querySelector(".ol-x").addEventListener("click", () => { row.remove(); orderLive(); });
+  row.querySelector(".ol-dish").addEventListener("change", orderLive);
+  row.querySelector(".ol-porc").addEventListener("input", orderLive);
+  oLinesEl.appendChild(row);
+}
+function getOrderFormItems() {
+  const items = [];
+  if (!oLinesEl) return items;
+  oLinesEl.querySelectorAll(".ingredient-row").forEach(r => {
+    const dishId = r.querySelector(".ol-dish").value;
+    const porciones = parseInt(r.querySelector(".ol-porc").value) || 0;
+    if (dishId && porciones > 0) items.push({ dishId, porciones });
+  });
+  return items;
+}
+function orderLive() {
+  const items = getOrderFormItems();
+  const tot = computeOrderTotal(items);
+  const el = document.getElementById("o-total-live");
+  if (el) el.textContent = "Total: " + fmtARS(tot);
+  const w = document.getElementById("o-warn-precio");
+  if (w) {
+    const sinPrecio = items.filter(it => {
+      const d = state.dishes.find(x => x.id === it.dishId);
+      return d && (parseFloat(d.precioVenta) || 0) === 0;
+    });
+    const elim = items.filter(it => !state.dishes.find(x => x.id === it.dishId));
+    const parts = [];
+    if (elim.length) parts.push("⚠️ Hay plato(s) eliminado(s) en las líneas.");
+    if (sinPrecio.length) parts.push("⚠️ Plato sin precio de venta (0 en la tarjeta del plato).");
+    w.textContent = parts.join(" ");
+  }
+}
+
+function renderClientTable() {
+  const tb = document.getElementById("c-list");
+  if (!tb) return;
+  tb.innerHTML = "";
+  state.clients.forEach(c => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = "<td>" + c.nombre + "</td><td>" + (c.telefono || "") + "</td><td>" + (c.direccion || "") + "</td>" +
+      "<td><button type=\"button\" class=\"ghost danger c-del\" data-cid=\"" + c.id + "\">Borrar</button></td>";
+    tb.appendChild(tr);
+  });
+  tb.querySelectorAll(".c-del").forEach(b => {
+    b.addEventListener("click", () => {
+      const has = state.orders.some(o => o.clienteId === b.dataset.cid);
+      if (has) return alert("No se puede borrar: hay pedidos con este cliente");
+      if (!confirm("¿Borrar cliente?")) return;
+      state.clients = state.clients.filter(x => x.id !== b.dataset.cid);
+      save();
+      renderOrderClients();
+    });
+  });
+}
+
+function fillClienteSelect() {
+  const sel = document.getElementById("o-cliente");
+  if (!sel) return;
+  const v = sel.value;
+  sel.innerHTML = "<option value=\"\">-- elegí --</option>" + state.clients.map(c => "<option value=\"" + c.id + "\">" + c.nombre + "</option>").join("");
+  if (v && state.clients.some(c => c.id === v)) sel.value = v;
+}
+
+function renderOrdersList() {
+  const cont = document.getElementById("o-list");
+  if (!cont) return;
+  const estSet = new Set();
+  document.querySelectorAll("#o-filt-estado .chip-f.on").forEach(c => estSet.add(c.dataset.est));
+  const mode = document.getElementById("o-filt-fecha") ? document.getElementById("o-filt-fecha").value : "todos";
+  let ords = state.orders.filter(o => estSet.has(o.estado) && orderFechaInFilter(o.fechaEntrega, mode));
+  ords.sort((a, b) => (a.fechaEntrega || "").localeCompare(b.fechaEntrega || ""));
+  if (ords.length === 0) { cont.innerHTML = "<p class=\"muted\" style=\"padding:1rem\">No hay pedidos con estos filtros.</p>"; return; }
+  cont.innerHTML = "";
+  ords.forEach(o => {
+    const cl = state.clients.find(c => c.id === o.clienteId);
+    const dEnt = o.fechaEntrega ? new Date(o.fechaEntrega + "T12:00:00").toLocaleDateString("es-AR") : "—";
+    const dPed = o.fechaPedido ? new Date(o.fechaPedido + "T12:00:00").toLocaleDateString("es-AR") : "—";
+    let tieneElim = false;
+    const lines = (o.items || []).map(it => {
+      const dish = state.dishes.find(x => x.id === it.dishId);
+      if (!dish) { tieneElim = true; return "<span style=\"color:var(--danger)\">⚠️ [plato eliminado]</span> ×" + (it.porciones || 0); }
+      return dish.name + " ×" + (it.porciones || 0);
+    }).join(" · ");
+    const pillC = o.estado === "pendiente" ? "background:#e3f2fd; color:#1565c0" : o.estado === "preparando" ? "background:#fff8e1; color:#b07800" : o.estado === "entregado" ? "background:var(--green-light); color:var(--green-dark)" : "background:var(--green-dark); color:#fff";
+    const badgeRevisar = tieneElim ? " <span class=\"pill\" style=\"background:#ffebee; color:var(--danger)\">⚠️ Revisar</span>" : "";
+    const btnEst = textoBotonEstado(o.estado);
+    const el = document.createElement("div");
+    el.className = "card order-card";
+    el.innerHTML = "<div style=\"display:flex; flex-wrap:wrap; justify-content:space-between; gap:0.5rem; align-items:flex-start\">" +
+      "<div><strong>" + (cl ? cl.nombre : "Cliente?") + "</strong> <span class=\"pill\" style=\"" + pillC + "\">" + o.estado + "</span>" + badgeRevisar + "<br><span class=\"muted\" style=\"font-size:0.82rem\">Entrega: " + dEnt + " · Pedido: " + dPed + " · " + o.formaPago + "</span><br><span class=\"muted\" style=\"font-size:0.85rem\">" + lines + "</span><br><span class=\"muted\">" + (o.notas || "") + "</span></div>" +
+      "<div><strong style=\"color:var(--green-dark)\">" + fmtARS(o.total || 0) + "</strong><br>" +
+      "<button type=\"button\" class=\"primary o-next\" data-oid=\"" + o.id + "\" style=\"margin-top:0.4rem; font-size:0.8rem; padding:0.35rem 0.6rem\">" + btnEst + "</button> " +
+      "<button type=\"button\" class=\"ghost o-edit-ord\" data-oid=\"" + o.id + "\" style=\"margin-top:0.4rem; font-size:0.8rem; padding:0.35rem 0.6rem\">✏️ Editar</button> " +
+      "<button type=\"button\" class=\"ghost danger o-del-ord\" data-oid=\"" + o.id + "\">Borrar</button></div></div>";
+    cont.appendChild(el);
+  });
+  cont.querySelectorAll(".o-next").forEach(b => {
+    b.addEventListener("click", () => {
+      const o = state.orders.find(x => x.id === b.dataset.oid);
+      if (o) { o.estado = nextEstadoO(o.estado); save(); renderOrdersList(); toast("Estado: " + o.estado); }
+    });
+  });
+  cont.querySelectorAll(".o-del-ord").forEach(b => {
+    b.addEventListener("click", () => {
+      if (!confirm("¿Borrar este pedido?")) return;
+      state.orders = state.orders.filter(x => x.id !== b.dataset.oid);
+      if (editingOrderId === b.dataset.oid) resetOrderForm();
+      save();
+      renderOrdersList();
+    });
+  });
+  cont.querySelectorAll(".o-edit-ord").forEach(b => {
+    b.addEventListener("click", () => {
+      const ord = state.orders.find(x => x.id === b.dataset.oid);
+      if (ord) fillOrderFormFromOrder(ord);
+    });
+  });
+}
+
+function renderOrderClients() {
+  renderClientTable();
+  fillClienteSelect();
+  renderOrdersList();
+}
+
+document.getElementById("c-add").addEventListener("click", () => {
+  const nombre = (document.getElementById("c-nombre").value || "").trim();
+  if (!nombre) return alert("Poné un nombre");
+  state.clients.push({ id: uid(), nombre, telefono: document.getElementById("c-tel").value || "", direccion: document.getElementById("c-dir").value || "", notas: document.getElementById("c-notas").value || "" });
+  save();
+  ["c-nombre", "c-tel", "c-dir", "c-notas"].forEach(id => { const e = document.getElementById(id); if (e) e.value = ""; });
+  renderOrderClients();
+  toast("Cliente guardado");
+});
+document.getElementById("o-filt-estado").addEventListener("click", e => {
+  if (e.target.classList.contains("chip-f")) { e.target.classList.toggle("on"); renderOrdersList(); }
+});
+document.getElementById("o-filt-fecha").addEventListener("change", () => renderOrdersList());
+document.getElementById("o-new-cli").addEventListener("click", () => document.getElementById("o-inline-cli").classList.remove("hidden"));
+document.getElementById("o-cancel-cli").addEventListener("click", () => { document.getElementById("o-inline-cli").classList.add("hidden"); });
+document.getElementById("o-save-cli").addEventListener("click", () => {
+  const nombre = (document.getElementById("o-new-nombre").value || "").trim();
+  if (!nombre) return alert("Nombre");
+  const nc = {
+    id: uid(),
+    nombre,
+    telefono: document.getElementById("o-new-tel").value || "",
+    direccion: document.getElementById("o-new-dir").value || "",
+    notas: document.getElementById("o-new-notas").value || ""
+  };
+  state.clients.push(nc);
+  save();
+  document.getElementById("o-inline-cli").classList.add("hidden");
+  renderOrderClients();
+  document.getElementById("o-cliente").value = nc.id;
+  document.getElementById("o-new-nombre").value = "";
+  document.getElementById("o-new-tel").value = "";
+  const od = document.getElementById("o-new-dir"); if (od) od.value = "";
+  const on = document.getElementById("o-new-notas"); if (on) on.value = "";
+  toast("Cliente creado");
+});
+document.getElementById("o-cancel-edit").addEventListener("click", () => resetOrderForm());
+document.getElementById("o-add-line").addEventListener("click", () => addOrderLineRow({}));
+document.getElementById("o-save").addEventListener("click", () => {
+  const clienteId = document.getElementById("o-cliente").value;
+  if (!clienteId) return alert("Elegí un cliente");
+  const items = getOrderFormItems();
+  if (items.length === 0) return alert("Agregá al menos una línea");
+  const hoy = new Date().toISOString().slice(0, 10);
+  let fechaEntrega = document.getElementById("o-fecha").value || hoy;
+  if (fechaEntrega < hoy) {
+    if (!confirm("La fecha de entrega es anterior a hoy. ¿Guardar igual?")) return;
+  }
+  if (editingOrderId) {
+    const o = state.orders.find(x => x.id === editingOrderId);
+    if (!o) return;
+    o.clienteId = clienteId;
+    o.fechaEntrega = fechaEntrega;
+    o.items = items;
+    o.formaPago = document.getElementById("o-pago").value;
+    o.notas = document.getElementById("o-notas").value || "";
+    o.total = computeOrderTotal(items);
+    save();
+    resetOrderForm();
+    renderOrdersList();
+    toast("Pedido actualizado");
+    return;
+  }
+  const o = {
+    id: uid(),
+    clienteId,
+    fechaPedido: hoy,
+    fechaEntrega,
+    items,
+    estado: "pendiente",
+    formaPago: document.getElementById("o-pago").value,
+    notas: document.getElementById("o-notas").value || "",
+    total: 0
+  };
+  o.total = computeOrderTotal(o.items);
+  state.orders.push(o);
+  save();
+  resetOrderForm();
+  renderOrdersList();
+  toast("Pedido guardado");
+});
+
+function buildShopData(hastaIso) {
+  const need = new Map();
+  state.orders.forEach(o => {
+    if (o.estado !== "pendiente" && o.estado !== "preparando") return;
+    if ((o.fechaEntrega || "9999-99-99") > hastaIso) return;
+    (o.items || []).forEach(it => {
+      const dish = state.dishes.find(d => d.id === it.dishId);
+      if (!dish || !dish.servings) return;
+      const fac = (it.porciones || 0) / dish.servings;
+      (dish.ingredients || []).forEach(ing => {
+        const q = (ing.qty || 0) * fac;
+        const pid = ing.productId;
+        need.set(pid, (need.get(pid) || 0) + q);
+      });
+    });
+  });
+  state.products.forEach(p => {
+    const sm = p.stockMinimo || 0;
+    if (sm > 0 && p.stock < sm && !need.has(p.id)) need.set(p.id, 0);
+  });
+  const groups = {};
+  need.forEach((necRaw, pid) => {
+    const p = state.products.find(x => x.id === pid);
+    if (!p) return;
+    const sm = p.stockMinimo || 0;
+    const target = Math.max(necRaw, (sm > 0 && p.stock < sm) ? sm : 0);
+    const falta = Math.max(0, target - p.stock);
+    if (falta <= 0) return;
+    const bajo = sm > 0 && p.stock < sm;
+    const c = (p.categoria && p.categoria.trim()) || "Sin categoría";
+    if (!groups[c]) groups[c] = [];
+    const costo = falta * precioPorUnidadReceta(p);
+    groups[c].push({ p, needs: necRaw, target, stock: p.stock, falta, bajo, costo });
+  });
+  return { groups, hasta: hastaIso };
+}
+
+function renderShopOut(data) {
+  const out = document.getElementById("shop-out");
+  if (!out) return;
+  const keys = Object.keys(data.groups).sort((a, b) => a.localeCompare(b, "es"));
+  const validPids = new Set();
+  keys.forEach(k => data.groups[k].forEach(r => validPids.add(r.p.id)));
+  [...comprasComprado].forEach(pid => { if (!validPids.has(pid)) comprasComprado.delete(pid); });
+  let tot = 0;
+  let body = "";
+  keys.forEach(k => {
+    body += "<tr><td colspan=\"7\" style=\"background:var(--green-light); font-weight:600; font-size:0.8rem\">" + k.toUpperCase() + "</td></tr>";
+    data.groups[k].forEach(r => {
+      tot += r.costo;
+      const badge = r.bajo ? " <span class=\"pill-yellow\">stock bajo</span>" : "";
+      const ur = r.p.unidadReceta || "g";
+      const needsNum = r.needs || 0;
+      const onlyMin = needsNum === 0;
+      const sm = r.p.stockMinimo || 0;
+      const necStr = onlyMin ? ("0 " + ur) : needsNum.toLocaleString("es-AR", { maximumFractionDigits: 2 }) + " " + ur;
+      let minStr = sm > 0 ? sm.toLocaleString("es-AR", { maximumFractionDigits: 2 }) + " " + ur : "—";
+      if (onlyMin && sm > 0) minStr = "<strong>" + minStr + "</strong>";
+      const ck = comprasComprado.has(r.p.id) ? " checked" : "";
+      body += "<tr><td>" + r.p.name + badge + "</td><td>" + necStr + "</td><td>" + r.stock + "</td><td>" + minStr + "</td><td>" + formatearAComprar(r.falta, r.p) + "</td><td>" + fmtARS(r.costo) + "</td><td><input type=\"checkbox\" class=\"shop-ck\" data-pid=\"" + r.p.id + "\"" + ck + "/></td></tr>";
+    });
+  });
+  out.innerHTML = "<div class=\"table-wrap\"><table><thead><tr><th>Ingrediente</th><th>Necesario (pedidos)</th><th>Stock</th><th>Mínimo</th><th>A comprar</th><th>Costo</th><th>Ok</th></tr></thead><tbody>" + body + "</tbody></table></div><p style=\"margin-top:0.75rem; font-weight:700\">Total general: " + fmtARS(tot) + "</p>";
+  out.querySelectorAll(".shop-ck").forEach(x => {
+    x.addEventListener("change", () => { if (x.checked) comprasComprado.add(x.dataset.pid); else comprasComprado.delete(x.dataset.pid); });
+  });
+  shopListData = data;
+}
+document.getElementById("shop-calc").addEventListener("click", () => {
+  const h = document.getElementById("shop-hasta").value;
+  if (!h) return alert("Elegí fecha");
+  const d = buildShopData(h);
+  if (Object.keys(d.groups).length === 0) { document.getElementById("shop-out").innerHTML = "<p class=\"muted\">Nada para comprar con esas condiciones.</p>"; return; }
+  renderShopOut(d);
+});
+document.getElementById("shop-copy").addEventListener("click", () => {
+  if (!shopListData) return alert("Primero calculá la lista");
+  const f = new Date(shopListData.hasta + "T12:00:00").toLocaleDateString("es-AR");
+  let t = "LISTA DE COMPRAS - " + f + "\n\n";
+  let tot = 0;
+  const keys = Object.keys(shopListData.groups).sort((a, b) => a.localeCompare(b, "es"));
+  keys.forEach(k => {
+    t += k.toUpperCase() + "\n";
+    shopListData.groups[k].forEach(r => {
+      t += "- " + r.p.name + ": " + formatearAComprar(r.falta, r.p).replace("—", "0") + "\n";
+      tot += r.falta * precioPorUnidadReceta(r.p);
+    });
+    t += "\n";
+  });
+  t += "Total estimado: " + fmtARS(tot);
+  navigator.clipboard.writeText(t).then(() => toast("Copiado al portapapeles"));
+});
+
+/* ---------- Planner ---------- */
+function renderPlanner() {
+  const sel = document.getElementById("plan-dish");
+  sel.innerHTML = `<option value="">-- elegí --</option>` +
+    state.dishes.map(d => `<option value="${d.id}">${d.name}</option>`).join("");
+  document.getElementById("plan-result").innerHTML = "";
+}
+
+document.getElementById("plan-dish").addEventListener("change", e => {
+  const d = state.dishes.find(x => x.id === e.target.value);
+  const result = document.getElementById("plan-result");
+  if (!d) { result.innerHTML = ""; return; }
+
+  const rows = d.ingredients.map(ing => {
+    const p = state.products.find(x => x.id === ing.productId);
+    if (!p) return { name: "(desconocido)", possible: 0 };
+    const recipes = ing.qty > 0 ? p.stock / ing.qty : 0;
+    const u = p.unidadReceta;
+    return {
+      name: p.name,
+      stock: p.stock,
+      unit: u,
+      needed: ing.qty,
+      recipes,
+      servings: recipes * d.servings
+    };
+  });
+  const minRecipes = Math.min(...rows.map(r => r.recipes));
+  const totalServings = Math.floor(minRecipes * d.servings);
+  const limiting = rows.find(r => r.recipes === minRecipes);
+  const total = computeDishMacros(d);
+  const per = { cal: total.cal / d.servings, prot: total.prot / d.servings, fat: total.fat / d.servings, carb: total.carb / d.servings };
+
+  result.innerHTML = `
+    <div class="planner-hero">
+      <div>
+        <div class="big-number">${totalServings}</div>
+        <div class="big-number-label">porciones disponibles</div>
+      </div>
+      <div style="flex:1">
+        <p class="planner-limiting">⚠️ Ingrediente limitante: <strong>${limiting ? limiting.name : "-"}</strong></p>
+        <div class="macro-grid" style="margin-top:0.75rem">
+          <div class="macro"><div class="v">${per.cal.toFixed(0)}</div><div class="l">kcal/porc</div></div>
+          <div class="macro"><div class="v">${per.prot.toFixed(1)}g</div><div class="l">prot</div></div>
+          <div class="macro"><div class="v">${per.fat.toFixed(1)}g</div><div class="l">grasa</div></div>
+          <div class="macro"><div class="v">${per.carb.toFixed(1)}g</div><div class="l">carbs</div></div>
+        </div>
+      </div>
+    </div>
+    <table>
+      <thead><tr><th>Ingrediente</th><th>Stock</th><th>Necesario / receta</th><th>Alcanza para</th></tr></thead>
+      <tbody>
+        ${rows.map(r => `
+          <tr>
+            <td><strong>${r.name}</strong></td>
+            <td>${r.stock} ${r.unit}</td>
+            <td>${r.needed} ${r.unit}</td>
+            <td><span class="pill">${Math.floor(r.servings)} porc.</span></td>
+          </tr>`).join("")}
+      </tbody>
+    </table>
+  `;
+});
+
+/* ---------- Viandas (compras por N porciones) ---------- */
+const viandasN      = document.getElementById("viandas-n");
+const viandasModo   = document.getElementById("viandas-modo");
+const viandasOut    = document.getElementById("viandas-out");
+const viandasNLabel = document.getElementById("viandas-n-label");
+const viandasHint   = document.getElementById("viandas-hint-texto");
+
+function updateViandasHint() {
+  const n    = parseInt(viandasN && viandasN.value) || 10;
+  const modo = viandasModo ? viandasModo.value : "por-plato";
+  if (viandasNLabel) viandasNLabel.textContent = n;
+  if (viandasHint) {
+    if (modo === "por-plato") {
+      viandasHint.innerHTML = `📋 Va a calcular <strong>${n} porciones de cada plato</strong>, descontando el stock que ya tenés.`;
+    } else {
+      viandasHint.innerHTML = `📋 Va a repartir <strong>${n} porciones en total</strong> entre todos los platos (equitativamente), descontando el stock que ya tenés.`;
+    }
+  }
+}
+if (viandasN)    viandasN.addEventListener("input", updateViandasHint);
+if (viandasModo) viandasModo.addEventListener("change", updateViandasHint);
+
+document.getElementById("viandas-calc").addEventListener("click", () => {
+  const n    = parseInt(viandasN.value) || 10;
+  const modo = viandasModo ? viandasModo.value : "por-plato";
+  updateViandasHint();
+
+  if (state.dishes.length === 0) {
+    viandasOut.innerHTML = `<div style="padding:1.2rem; text-align:center; color:var(--muted)">No hay platos cargados todavía.</div>`;
+    return;
+  }
+
+  // Calcular cuántas porciones de cada plato
+  let porcionePorPlato;
+  if (modo === "por-plato") {
+    porcionePorPlato = state.dishes.map(d => ({ dish: d, porciones: n }));
+  } else {
+    // repartir n entre todos los platos (por igual, mínimo 1)
+    const base = Math.max(1, Math.floor(n / state.dishes.length));
+    porcionePorPlato = state.dishes.map(d => ({ dish: d, porciones: base }));
+  }
+
+  // Acumular ingredientes necesarios
+  const necesidadMap = {};
+  porcionePorPlato.forEach(({ dish, porciones }) => {
+    const factor = porciones / (dish.servings || 1);
+    (dish.ingredients || []).forEach(ing => {
+      const p = state.products.find(x => x.id === ing.productId);
+      if (!p) return;
+      const qty = (ing.qty || 0) * factor;
+      if (!necesidadMap[p.id]) necesidadMap[p.id] = { qty: 0, p };
+      necesidadMap[p.id].qty += qty;
+    });
+  });
+
+  const filas = Object.values(necesidadMap).map(row => {
+    const falta = Math.max(0, row.qty - (row.p.stock || 0));
+    const pu    = precioPorUnidadReceta(row.p);
+    const costo = falta * pu;
+    const tieneP = pu > 0;
+    return { ...row, falta, costo, tieneP };
+  });
+
+  const totalCosto  = filas.reduce((a, r) => a + r.costo, 0);
+  const hayPrecios  = filas.some(r => r.tieneP);
+  const totalPorciones = porcionePorPlato.reduce((a, x) => a + x.porciones, 0);
+  const resumenPlatos = porcionePorPlato.map(x => `${x.porciones}× ${x.dish.name}`).join(" · ");
+
+  viandasOut.innerHTML = `
+    <div style="margin-bottom:0.85rem; padding:0.75rem 1rem; background:var(--green-light); border-radius:10px; border:1px solid var(--border)">
+      <div style="font-size:0.82rem; color:var(--muted); margin-bottom:0.3rem">${resumenPlatos}</div>
+      <div style="display:flex; gap:1.5rem; align-items:center; flex-wrap:wrap">
+        <span style="font-size:0.9rem; color:var(--text)">Total: <strong style="color:var(--green-dark)">${totalPorciones} porciones</strong></span>
+        ${hayPrecios ? `<span style="font-size:1rem; font-weight:700; color:var(--green-dark)">Costo compras estimado: ${fmtARS(totalCosto)}</span>` : `<span class="muted" style="font-size:0.8rem">⚠️ Cargá precios en los productos para ver el costo</span>`}
+      </div>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Ingrediente</th>
+          <th>Necesario total</th>
+          <th>Stock actual</th>
+          <th>A comprar</th>
+          ${hayPrecios ? "<th>Costo est.</th>" : ""}
+        </tr>
+      </thead>
+      <tbody>
+        ${filas.sort((a,b) => b.falta - a.falta).map(r => `
+          <tr style="${r.falta > 0 ? "" : "opacity:0.45"}">
+            <td><strong>${r.p.name}</strong></td>
+            <td>${r.qty.toLocaleString("es-AR",{maximumFractionDigits:1})} ${r.p.unidadReceta}</td>
+            <td>${(r.p.stock||0).toLocaleString("es-AR",{maximumFractionDigits:1})} ${r.p.unidadReceta}</td>
+            <td>${r.falta > 0
+              ? `<span class="pill" style="background:#fff3e0; color:#e65100">${formatearAComprar(r.falta, r.p)}</span>`
+              : `<span class="pill">✓ suficiente</span>`
+            }</td>
+            ${hayPrecios ? `<td>${r.tieneP && r.costo > 0 ? fmtARS(r.costo) : "—"}</td>` : ""}
+          </tr>`).join("")}
+      </tbody>
+    </table>
+  `;
+});
+
+/* ---------- Init ---------- */
+const _today = new Date().toISOString().slice(0, 10);
+const sH = document.getElementById("shop-hasta");
+if (sH) sH.value = _today;
+resetOrderForm();
+renderProducts();
+resetDishForm();
+renderDishes();
+renderOrderClients();
+orderLive();
+updateLastExportHint();
+</script>
+</body>
+</html>
