@@ -565,7 +565,7 @@
         </label>
       </div>
       <div id="off-results" style="margin-top:0.9rem"></div>
-      <p class="section-hint">📋 Base de ~70 alimentos típicos argentinos (macros por 100g). Elegí uno y se autocompleta.</p>
+      <p class="section-hint">📋 Base local con ~70 alimentos genéricos argentinos. Si buscás un <strong>producto de marca</strong> (ej: yogur Yogurísimo, galletitas Bagley), usá el botón <strong>"Buscar en Open Food Facts"</strong>.</p>
     </div>
 
     <div class="card">
@@ -1696,37 +1696,148 @@ function normalize(s) {
 const offQuery = document.getElementById("off-query");
 const offResults = document.getElementById("off-results");
 
+function autocompleteForm(name, cal, prot, fat, carb, unit = "g") {
+  pName.value = name;
+  pUnit.value = unit;
+  pCal.value = cal;
+  pProt.value = prot;
+  pFat.value = fat;
+  pCarb.value = carb;
+  pStock.focus();
+}
+
+function buildLocalResultsHTML(items) {
+  return `
+    <div style="margin-bottom:0.5rem; font-size:0.78rem; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:0.04em;">📋 Base local (alimentos genéricos)</div>
+    ${items.map((f, i) => `
+      <div class="food-result-item">
+        <div class="food-result-name">${f.name} <span class="pill">${f.cat}</span></div>
+        <span class="pill-yellow">${f.cal} kcal</span>
+        <span class="pill">${f.prot}g P</span>
+        <span class="pill">${f.fat}g G</span>
+        <span class="pill">${f.carb}g C</span>
+        <button class="primary" data-pick-local="${i}" style="padding:0.4rem 0.8rem; font-size:0.8rem">Usar</button>
+      </div>
+    `).join("")}
+  `;
+}
+
+function buildOFFButton(query) {
+  return `
+    <div style="margin-top:1rem; padding-top:1rem; border-top:1px dashed var(--border); display:flex; align-items:center; gap:0.75rem; flex-wrap:wrap">
+      <span style="font-size:0.82rem; color:var(--muted)">¿No encontraste productos de marca?</span>
+      <button type="button" class="ghost" id="off-search-btn" data-query="${query.replace(/"/g, "&quot;")}" style="font-size:0.82rem">🌐 Buscar en Open Food Facts</button>
+    </div>
+    <div id="off-online-results" style="margin-top:0.75rem"></div>
+  `;
+}
+
 function renderFoodResults(q) {
   const nq = normalize(q.trim());
   if (!nq) { offResults.innerHTML = ""; return; }
   const items = FOOD_DB.filter(f => normalize(f.name).includes(nq) || normalize(f.cat).includes(nq)).slice(0, 20);
+
   if (items.length === 0) {
-    offResults.innerHTML = `<div style="padding:0.7rem 1rem; background:#fff9e6; border-radius:8px; border:1px solid #ffe082; font-size:0.85rem; color:#b07800;">🔍 Sin resultados. Podés cargarlo manualmente en el formulario de abajo.</div>`;
-    return;
+    offResults.innerHTML = `
+      <div style="padding:0.7rem 1rem; background:#fff9e6; border-radius:8px; border:1px solid #ffe082; font-size:0.85rem; color:#b07800;">🔍 Sin resultados en la base local. Probá con productos de marca abajo.</div>
+      ${buildOFFButton(q.trim())}
+    `;
+  } else {
+    offResults.innerHTML = `${buildLocalResultsHTML(items)}${buildOFFButton(q.trim())}`;
   }
-  offResults.innerHTML = items.map((f, i) => `
-    <div class="food-result-item">
-      <div class="food-result-name">${f.name} <span class="pill">${f.cat}</span></div>
-      <span class="pill-yellow">${f.cal} kcal</span>
-      <span class="pill">${f.prot}g P</span>
-      <span class="pill">${f.fat}g G</span>
-      <span class="pill">${f.carb}g C</span>
-      <button class="primary" data-pick="${i}" style="padding:0.4rem 0.8rem; font-size:0.8rem">Usar</button>
-    </div>
-  `).join("");
-  offResults.querySelectorAll("[data-pick]").forEach(b => {
+
+  // Listeners de resultados locales
+  offResults.querySelectorAll("[data-pick-local]").forEach(b => {
     b.addEventListener("click", () => {
-      const f = items[parseInt(b.dataset.pick)];
-      pName.value = f.name;
-      pUnit.value = "g";
-      pCal.value = f.cal;
-      pProt.value = f.prot;
-      pFat.value = f.fat;
-      pCarb.value = f.carb;
-      pStock.focus();
+      const f = items[parseInt(b.dataset.pickLocal)];
+      autocompleteForm(f.name, f.cal, f.prot, f.fat, f.carb);
       offResults.innerHTML = `<div style="padding:0.7rem 1rem; background:var(--green-light); border-radius:8px; border:1px solid var(--border); font-size:0.88rem; color:var(--green-dark); font-weight:500;">✅ Cargado <strong>${f.name}</strong>. Completá stock, <strong>precio de compra y unidad de compra</strong> si aplica, y "+ Agregar".</div>`;
     });
   });
+
+  // Listener del botón de OFF
+  const offBtn = document.getElementById("off-search-btn");
+  if (offBtn) offBtn.addEventListener("click", () => searchOpenFoodFacts(offBtn.dataset.query));
+}
+
+/* ---------- Open Food Facts integration ---------- */
+async function searchOpenFoodFacts(query) {
+  const out = document.getElementById("off-online-results");
+  if (!out) return;
+  out.innerHTML = `<div style="padding:0.7rem 1rem; color:var(--muted); font-size:0.85rem">🌐 Buscando en Open Food Facts…</div>`;
+
+  try {
+    const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(query)}&search_simple=1&action=process&json=1&page_size=15&countries_tags=argentina&fields=product_name,brands,nutriments,image_thumb_url,image_small_url`;
+    const r = await fetch(url);
+    const data = await r.json();
+
+    let products = (data.products || []).filter(p => {
+      const n = p.nutriments || {};
+      const kcal = n["energy-kcal_100g"];
+      return p.product_name && kcal != null;
+    });
+
+    // Si no hay resultados con filtro Argentina, buscar global
+    if (products.length === 0) {
+      const url2 = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(query)}&search_simple=1&action=process&json=1&page_size=15&fields=product_name,brands,nutriments,image_thumb_url,image_small_url`;
+      const r2 = await fetch(url2);
+      const data2 = await r2.json();
+      products = (data2.products || []).filter(p => {
+        const n = p.nutriments || {};
+        return p.product_name && n["energy-kcal_100g"] != null;
+      });
+    }
+
+    if (products.length === 0) {
+      out.innerHTML = `<div style="padding:0.7rem 1rem; background:#fff9e6; border-radius:8px; border:1px solid #ffe082; font-size:0.85rem; color:#b07800;">🌐 Sin resultados de marca para "<strong>${query}</strong>". Cargalo manualmente abajo.</div>`;
+      return;
+    }
+
+    out.innerHTML = `
+      <div style="margin-bottom:0.5rem; font-size:0.78rem; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:0.04em;">🌐 Productos de marca (Open Food Facts)</div>
+      ${products.map((p, i) => {
+        const n = p.nutriments || {};
+        const cal  = Math.round(n["energy-kcal_100g"] || 0);
+        const prot = (n["proteins_100g"] || 0).toFixed(1);
+        const fat  = (n["fat_100g"] || 0).toFixed(1);
+        const carb = (n["carbohydrates_100g"] || 0).toFixed(1);
+        const img  = p.image_thumb_url || p.image_small_url;
+        const brand = (p.brands || "").split(",")[0].trim();
+        const fullName = brand ? `${p.product_name} (${brand})` : p.product_name;
+        return `
+          <div class="food-result-item" style="grid-template-columns: 40px 2fr repeat(4, 72px) auto;">
+            ${img ? `<img src="${img}" style="width:36px; height:36px; object-fit:cover; border-radius:6px; border:1px solid var(--border)" alt=""/>` : `<div style="width:36px; height:36px; border-radius:6px; background:var(--bg); display:flex; align-items:center; justify-content:center; font-size:1.1rem">📦</div>`}
+            <div class="food-result-name" style="font-size:0.84rem">${fullName}</div>
+            <span class="pill-yellow">${cal} kcal</span>
+            <span class="pill">${prot}g P</span>
+            <span class="pill">${fat}g G</span>
+            <span class="pill">${carb}g C</span>
+            <button class="primary" data-pick-off="${i}" style="padding:0.4rem 0.8rem; font-size:0.8rem">Usar</button>
+          </div>
+        `;
+      }).join("")}
+    `;
+
+    out.querySelectorAll("[data-pick-off]").forEach(b => {
+      b.addEventListener("click", () => {
+        const p = products[parseInt(b.dataset.pickOff)];
+        const n = p.nutriments || {};
+        const brand = (p.brands || "").split(",")[0].trim();
+        const fullName = brand ? `${p.product_name} (${brand})` : p.product_name;
+        autocompleteForm(
+          fullName,
+          Math.round(n["energy-kcal_100g"] || 0),
+          parseFloat((n["proteins_100g"] || 0).toFixed(1)),
+          parseFloat((n["fat_100g"] || 0).toFixed(1)),
+          parseFloat((n["carbohydrates_100g"] || 0).toFixed(1))
+        );
+        offResults.innerHTML = `<div style="padding:0.7rem 1rem; background:var(--green-light); border-radius:8px; border:1px solid var(--border); font-size:0.88rem; color:var(--green-dark); font-weight:500;">✅ Cargado <strong>${fullName}</strong>. Completá stock, <strong>precio de compra y unidad de compra</strong> si aplica, y "+ Agregar".</div>`;
+      });
+    });
+  } catch (err) {
+    out.innerHTML = `<div style="padding:0.7rem 1rem; background:#ffebee; border-radius:8px; border:1px solid #ffcdd2; font-size:0.85rem; color:var(--danger);">⚠️ Error al buscar productos online. Verificá tu conexión.</div>`;
+    console.error("OFF error:", err);
+  }
 }
 
 offQuery.addEventListener("input", () => renderFoodResults(offQuery.value));
